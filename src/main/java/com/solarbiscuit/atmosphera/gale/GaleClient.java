@@ -27,6 +27,14 @@ final class GaleClient {
 
     static void init(IEventBus modBus) {
         GaleConfig.register();
+        // 0.10.2: the server settings, shown to the host of a singleplayer or LAN world.
+        com.solarbiscuit.atmosphera.lib.options.AtmosConfig server =
+                com.solarbiscuit.atmosphera.lib.options.AtmosConfig.serverView(Gale.MOD_ID, "Gale");
+        server.wrapChoice(GaleServerConfig.MODE, GaleServerConfig.FlightMode.class, "flight.mode", "Elytra wind (server)",
+                "Whether the wind pushes gliding players in this world. AUTO: on in singleplayer and LAN, off on a "
+                        + "dedicated server. Each player can still decline it with \"Wind on the elytra\".");
+        server.wrapPercent(GaleServerConfig.STRENGTH, 0.0, 2.0, "flight.strength", "Elytra wind strength (server)",
+                "How strongly the wind acts on gliders in this world; 100% is the designed amount.");
         WavingFeatures.register();
         // The options only a client has; the server runs the wind with the defaults.
         GaleWind.INSTANCE.setTuning(new GaleWind.Tuning() {
@@ -41,6 +49,11 @@ final class GaleClient {
             }
         });
         FlightClient.register();
+        // 0.10.3: the left world's entities and banners are let go at once (lib 0.10.3 hook).
+        com.solarbiscuit.atmosphera.lib.client.AtmosClient.onLeaveLevel(() -> {
+            com.solarbiscuit.atmosphera.gale.weather.BannerWind.forgetLevel();
+            WavingFeatures.forgetLevel();
+        });
         modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(new WavingLoader()));
         MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> ClientOpenness.clear());
         // LOW: after AtmospheraLib has stepped its world clock for this frame (it listens at NORMAL).

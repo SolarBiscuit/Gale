@@ -49,15 +49,18 @@ public final class GaleConfig {
 
     static void register() {
         AtmosConfig config = AtmosConfig.create(Gale.MOD_ID, "Gale");
-        config.section("waving", "Waving foliage: blocks sway in the shared Atmosphera wind.");
+        config.section("waving", "Plants and leaves", "Waving foliage: blocks sway in the shared Atmosphera wind.");
         waving = config.featureSwitch("enabled", true, "Waving foliage",
                 "Master switch for every waving class below.");
         leaves = config.toggle("leaves", true, ChangeTier.REMESH, "Waving leaves",
                 "Leaves sway gently as a whole.");
         plants = config.toggle("plants", true, ChangeTier.REMESH, "Waving plants",
                 "Grass, flowers, crops and other ground plants bend from their base.");
+        config.group("hanging", "Hanging blocks and chains");
         hanging = config.toggle("hanging", true, ChangeTier.REMESH, "Waving hanging blocks",
                 "Vines, weeping and cave vines, hanging roots and hanging lanterns swing from their top.");
+        config.headerSwitch(hanging);
+        config.group("waving", "Plants and leaves");
         aquatic = config.toggle("aquatic", true, ChangeTier.REMESH, "Waving water plants",
                 "Seagrass and kelp drift slowly from their base.");
         // New keys (were amplitude / speed, where 100% meant 3.3 times today's motion), so every config starts
@@ -67,11 +70,14 @@ public final class GaleConfig {
         speed = config.percent("sway_speed", 1.0, 0.0, 2.0, ChangeTier.LIVE, "Sway speed",
                 "How fast blocks sway. 100% is a calm, natural pace; 0% stops the motion.");
 
+        config.group("hanging", "Hanging blocks and chains");
         hangingSwing = config.toggle("hanging_swing", true, ChangeTier.LIVE, "Hanging swing",
                 "Lanterns, chains and vines swing like hanging objects: they lag behind gusts, overshoot and settle, "
                         + "and follow the slow sway more than the quick flutter. Off: they move like ground plants.");
+        config.group("waving", "Plants and leaves");
         leafFlutter = config.percent("leaf_flutter", 0.5, 0.0, 1.0, ChangeTier.LIVE, "Leaf flutter",
                 "Leaves close to you flicker a little in the light, as if turning in the wind (0% = off).");
+        config.group("entities", "Players and entities");
         entityBendingOn = config.toggle("entity_bending_enabled", true, ChangeTier.LIVE, "Plants bend around you",
                 "Grass and flowers bend away from players, mobs and boats moving through them (the 8 nearest within "
                         + "32 blocks).");
@@ -82,12 +88,12 @@ public final class GaleConfig {
                         + "less.");
         shelter = config.percent("shelter", 1.0, 0.0, 1.0, ChangeTier.LIVE, "Shelter amount",
                 "How much calmer sheltered blocks are (100%: down to 35% of the sway)."); 
+        config.group("hanging", "Hanging blocks and chains");
         chainSwing = config.toggle("chain_swing", true, ChangeTier.REMESH, "Longer chains swing further",
                 "Chains, vines and lanterns hanging under other hanging blocks swing further the longer the chain "
                         + "above them (up to two blocks of lever), like a pendulum.");
 
-        // 0.7.3: from here to storm_tempo the options are TOML only (all on by default), to keep the page short.
-        config.fileOnly(true);
+        // 0.7.3-0.9.x: these were TOML only; 0.10.2 shows them in their dropdown groups.
         chainSway = config.percent("chain_sway", 1.0, 0.0, 2.0, ChangeTier.LIVE, "Chain sway",
                 "How far hanging chains sway in the wind (vanilla and modded chains, e.g. Additional Lanterns). "
                         + "0% = chains hold still; lanterns under them still swing from the chain's end.");
@@ -98,6 +104,7 @@ public final class GaleConfig {
         connectibleChains = config.toggle("connectible_chains", true, ChangeTier.LIVE, "Connectible Chains swing",
                 "Chains strung between fences with Connectible Chains (if installed) swing sideways in the wind, with "
                         + "everything hung on them. How far follows \"Chain sway\".");
+        config.group("waving", "Plants and leaves");
         plantBend = config.toggle("plant_bend", true, ChangeTier.REMESH, "Tall plants bend from the root",
                 "Tall grass, sunflowers, sugar cane and kelp curve over their first two blocks like a stem, instead of "
                         + "tilting stiffly at the top of the first block; bent stems get a little shorter.");
@@ -117,19 +124,17 @@ public final class GaleConfig {
                         + "Example: [\"croptopia:*\", \"minecraft:grass\", \"minecraft:tall_grass[half=upper]\", "
                         + "\"#minecraft:flowers\"].");
 
-        config.fileOnly(false);
-
-        config.section("weather","Weather: rain and snow follow the wind (works with shader packs too).");
+        config.section("weather", "Rain tilt","Weather: rain and snow follow the wind (works with shader packs too).");
         rainTiltOn = config.toggle("rain_tilt_enabled", true, ChangeTier.LIVE, "Rain follows the wind",
                 "Rain and snow streaks lean with the wind: more in storms and gusts and in open land, less in "
                         + "forests and caves. Snow drifts twice as far as rain.");
+        config.headerSwitch(rainTiltOn);
         rainTilt = config.percent("rain_tilt", 1.0, 0.0, 2.0, ChangeTier.LIVE, "Rain tilt amount",
                 "How far the streaks lean. 100%: about 15 degrees in steady rain on open land, up to about 35 degrees "
                         + "in thunderstorm gusts.");
 
-        // 0.8.0 / 0.10.0: the wind itself. All TOML only, so the Video Settings page stays as short as it was.
-        config.section("wind", "Wind: how the shared wind field behaves.");
-        config.fileOnly(true);
+        // 0.8.0 / 0.10.0: the wind itself (TOML only until 0.10.2).
+        config.section("wind", "Wind", "Wind: how the shared wind field behaves.");
         terrain = config.toggle("terrain", true, ChangeTier.LIVE, "Wind follows the terrain",
                 "The wind speeds up through narrow passes between hills and over crests and ridges, and eases in "
                         + "valleys and in the lee of slopes (up to 1.8 times and down to 0.6 times).");
@@ -139,9 +144,8 @@ public final class GaleConfig {
         elytra = config.toggle("elytra", true, ChangeTier.LIVE, "Wind on the elytra",
                 "While gliding, the wind pushes you (headwind slows, tailwind speeds you up, crosswind drifts you), "
                         + "when the server runs it (always in singleplayer). Off: you decline it on this client.");
-        config.fileOnly(false);
 
-        config.section("lod","Voxy LODs: foliage keeps moving past the vanilla render distance (needs AtmospheraLib's Voxy LOD shading, no shader pack).");
+        config.section("lod", "Distant terrain","Voxy LODs: foliage keeps moving past the vanilla render distance (needs AtmospheraLib's Voxy LOD shading, no shader pack).");
         lodSway = config.toggle("lod_sway", true, ChangeTier.LIVE, "Sway on LODs",
                 "Distant Voxy/NeoVoxy LOD foliage sways too. Close to the render distance it moves exactly like the "
                         + "blocks nearby, further out the motion turns into light rolling over canopies and fields as gusts pass.");

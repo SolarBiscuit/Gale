@@ -27,13 +27,53 @@ final class EntityPush {
     private static final double SPRINT_PER_TICK = 0.28;
     private static final double[] DIST = new double[MAX];
     static int count;
+    /**
+     * 0.10.3: the entities picked by the last scan. Walking every rendered entity each frame cost the most in crowded
+     * places; the nearest {@link #MAX} are now picked 20 times a second, and their positions are still read every
+     * frame, so the bend never lags behind the entity.
+     */
+    private static final Entity[] CHOSEN = new Entity[MAX];
+    private static int chosen;
+    private static long nextScan;
+    private static final long SCAN_INTERVAL_NS = 50_000_000L;
 
     private EntityPush() {
     }
 
+    /** The client left a level (0.10.3): forget its entities. */
+    static void clear() {
+        java.util.Arrays.fill(CHOSEN, null);
+        chosen = 0;
+        count = 0;
+        nextScan = 0L;
+    }
+
     /** Render thread, once per frame. */
     static void update(ClientLevel level, Vec3 camera, float partial) {
+        long now = System.nanoTime();
+        if (now - nextScan >= 0) {
+            nextScan = now + SCAN_INTERVAL_NS;
+            scan(level, camera, partial);
+        }
         count = 0;
+        for (int i = 0; i < chosen; i++) {
+            Entity entity = CHOSEN[i];
+            if (entity.isRemoved() || entity.level() != level) {
+                continue;
+            }
+            X[count] = entity.xo + (entity.getX() - entity.xo) * partial;
+            Y[count] = entity.yo + (entity.getY() - entity.yo) * partial;
+            Z[count] = entity.zo + (entity.getZ() - entity.zo) * partial;
+            RADIUS[count] = Math.min(1.5f, entity.getBbWidth() * 0.5f + 0.2f);
+            double speed = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo);
+            INTENSITY[count] = (float) (0.6 + 0.4 * Math.min(speed / SPRINT_PER_TICK, 1.0));
+            count++;
+        }
+    }
+
+    /** The nearest {@link #MAX} entities that bend plants, by distance from the camera. */
+    private static void scan(ClientLevel level, Vec3 camera, float partial) {
+        chosen = 0;
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity || entity instanceof Boat) || entity.isSpectator() || entity.isRemoved()) {
                 continue;
@@ -49,32 +89,26 @@ final class EntityPush {
                 continue;
             }
             // Insertion into the nearest MAX, sorted by distance.
-            int at = count < MAX ? count : MAX;
+            int at = chosen < MAX ? chosen : MAX;
             while (at > 0 && DIST[at - 1] > d) {
                 at--;
             }
             if (at >= MAX) {
                 continue;
             }
-            int last = Math.min(count, MAX - 1);
+            int last = Math.min(chosen, MAX - 1);
             for (int i = last; i > at; i--) {
-                X[i] = X[i - 1];
-                Y[i] = Y[i - 1];
-                Z[i] = Z[i - 1];
-                RADIUS[i] = RADIUS[i - 1];
-                INTENSITY[i] = INTENSITY[i - 1];
+                CHOSEN[i] = CHOSEN[i - 1];
                 DIST[i] = DIST[i - 1];
             }
-            X[at] = x;
-            Y[at] = y;
-            Z[at] = z;
-            RADIUS[at] = Math.min(1.5f, entity.getBbWidth() * 0.5f + 0.2f);
-            double speed = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo);
-            INTENSITY[at] = (float) (0.6 + 0.4 * Math.min(speed / SPRINT_PER_TICK, 1.0));
+            CHOSEN[at] = entity;
             DIST[at] = d;
-            if (count < MAX) {
-                count++;
+            if (chosen < MAX) {
+                chosen++;
             }
+        }
+        for (int i = chosen; i < MAX; i++) {
+            CHOSEN[i] = null;
         }
     }
 

@@ -111,10 +111,15 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
                     Gale.LOGGER.warn("Bad waving file {} in {}: {}", file.getKey(), resource.sourcePackId(), e.toString());
                 }
             }
+            // 0.10.5: a list or value of the wrong type is skipped with a warning. It threw out of prepare before,
+            // which failed the whole resource reload (the game then drops every resource pack).
             for (JsonObject json : layers) {
                 files++;
                 for (int kind = 0; kind < KEYS.length; kind++) {
-                    if (json.has(KEYS[kind])) {
+                    if (!json.has(KEYS[kind])) {
+                        continue;
+                    }
+                    try {
                         for (JsonElement entry : json.getAsJsonArray(KEYS[kind])) {
                             String text = entry.getAsString();
                             if (text.trim().startsWith("#")) {
@@ -123,14 +128,22 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
                                 apply(overrides, text, valueOf(kind), file.getKey());
                             }
                         }
+                    } catch (RuntimeException e) {
+                        Gale.LOGGER.warn("Bad \"{}\" list in waving file {}: {}", KEYS[kind], file.getKey(), e.toString());
                     }
                 }
                 if (json.has("biome_openness")) {
-                    for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("biome_openness").entrySet()) {
-                        ResourceLocation biome = ResourceLocation.tryParse(e.getKey());
-                        if (biome != null) {
-                            openness.put(biome, e.getValue().getAsFloat());
+                    try {
+                        for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("biome_openness").entrySet()) {
+                            ResourceLocation biome = ResourceLocation.tryParse(e.getKey());
+                            float value = e.getValue().getAsFloat();
+                            // 0.10.5: finite and 0..3 (a NaN here reached the wind, and through it a glider's speed).
+                            if (biome != null && Float.isFinite(value)) {
+                                openness.put(biome, Math.max(0f, Math.min(3f, value)));
+                            }
                         }
+                    } catch (RuntimeException e) {
+                        Gale.LOGGER.warn("Bad \"biome_openness\" in waving file {}: {}", file.getKey(), e.toString());
                     }
                 }
             }
@@ -341,25 +354,39 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
     }
 
     private static void applyBlock(Reference2ByteOpenHashMap<BlockState> kinds, Block block, String props, byte kind, String entry, ResourceLocation file) {
+        if (props == null) {
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                kinds.put(state, kind);
+            }
+            return;
+        }
+        // 0.10.5: the properties are looked up once per block, and a missing one is logged once (it was logged for
+        // every state of the block, at every classification: reload, tags and blacklist changes).
+        String[] pairs = props.split(",");
+        Property<?>[] properties = new Property<?>[pairs.length];
+        String[] values = new String[pairs.length];
+        for (int i = 0; i < pairs.length; i++) {
+            String[] kv = pairs[i].split("=", 2);
+            if (kv.length != 2) {
+                continue;
+            }
+            properties[i] = block.getStateDefinition().getProperty(kv[0].trim());
+            if (properties[i] == null) {
+                Gale.LOGGER.warn("{}: '{}' has no property {}", file, entry, kv[0].trim());
+                return;
+            }
+            values[i] = kv[1].trim().toLowerCase(Locale.ROOT);
+        }
         for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-            if (props == null || matches(state, props, entry, file)) {
+            if (matches(state, properties, values)) {
                 kinds.put(state, kind);
             }
         }
     }
 
-    private static boolean matches(BlockState state, String props, String entry, ResourceLocation file) {
-        for (String pair : props.split(",")) {
-            String[] kv = pair.split("=", 2);
-            if (kv.length != 2) {
-                continue;
-            }
-            Property<?> property = state.getBlock().getStateDefinition().getProperty(kv[0].trim());
-            if (property == null) {
-                Gale.LOGGER.warn("{}: '{}' has no property {}", file, entry, kv[0].trim());
-                return false;
-            }
-            if (!valueName(state, property).equals(kv[1].trim().toLowerCase(Locale.ROOT))) {
+    private static boolean matches(BlockState state, Property<?>[] properties, String[] values) {
+        for (int i = 0; i < properties.length; i++) {
+            if (properties[i] != null && !valueName(state, properties[i]).equals(values[i])) {
                 return false;
             }
         }

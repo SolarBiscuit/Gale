@@ -39,15 +39,8 @@ public final class Gale {
         Wind.register(GaleWind.INSTANCE, WIND_PRIORITY);
         // What clients are told about this server's gameplay settings (sent at login, and again on a change).
         ServerSettings.publish(MOD_ID, GaleServerConfig::settings);
-        modBus.addListener((ModConfigEvent.Reloading e) -> {
-            if (e.getConfig().getSpec() == GaleServerConfig.SPEC) {
-                MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
-                if (server != null) {
-                    // The reload comes from the file watcher's thread; players are sent to from the server thread.
-                    server.execute(() -> ServerSettings.resend(server, MOD_ID));
-                }
-            }
-        });
+        // 0.10.4: re-sent when the server config is edited on disk (AtmospheraLib 0.11.0).
+        ServerSettings.resendOnReload(modBus, MOD_ID, GaleServerConfig.SPEC);
         MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> GaleWind.INSTANCE.clearCaches());
         if (FMLEnvironment.dist == Dist.CLIENT) {
             GaleClient.init(modBus);

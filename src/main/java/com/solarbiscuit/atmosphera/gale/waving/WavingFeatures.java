@@ -527,7 +527,7 @@ public final class WavingFeatures {
         tempo = dt > 0.0 ? tempo + (target - tempo) * (1.0 - Math.exp(-Math.min(dt, 0.25) / TEMPO_EASE)) : target;
         if (Math.abs(tempo - appliedTempo) > 1e-3) {
             appliedTempo = tempo;
-            HANG = hangGains(tempo);
+            hangGains(tempo, HANG);
         }
     }
 
@@ -575,8 +575,12 @@ public final class WavingFeatures {
     /** Lean and gust oscillator, real time: 0.35 Hz, lightly damped, so a gust makes lanterns overshoot and settle. */
     private static final double DRIVE_OMEGA = 2.2;
     private static final double DRIVE_ZETA = 0.18;
-    /** Render thread: replaced (not mutated) when the storm tempo changes, so a writer never sees half an update. */
-    private static float[] HANG = hangGains(1.0);
+    /**
+     * Render thread: the hanging response for the current storm tempo. 0.10.5: rewritten in place (the stepper and the
+     * uniform writers are all on the render thread); a new array and three scratch arrays per frame while the tempo
+     * eased added up in long storms.
+     */
+    private static final float[] HANG = hangGains(1.0, new float[6]);
     private static final com.solarbiscuit.atmosphera.lib.wind.WindVector DRIVE_WIND = new com.solarbiscuit.atmosphera.lib.wind.WindVector();
     private static double leanX, leanV, gustX, gustV;
     private static boolean driveStarted;
@@ -588,19 +592,29 @@ public final class WavingFeatures {
      * 0.5.0: {@code tempo} is the storm tempo; the drive frequencies speed up with it in real time while the natural
      * frequency does not, so r = n * tempo / n0.
      */
-    static float[] hangGains(double tempo) {
-        double[] n = {90.0, 210.0, 300.0};
-        double[] g = new double[3];
-        double[] d = new double[3];
+    static float[] hangGains(double tempo, float[] out) {
+        // out: gain and lag for n = 90, 210 and 300; the gains are normalised once the first two are known.
+        double g0 = 0.0;
+        double g1 = 0.0;
         for (int i = 0; i < 3; i++) {
-            double r = n[i] * tempo / HANG_N0;
+            double n = i == 0 ? 90.0 : i == 1 ? 210.0 : 300.0;
+            double r = n * tempo / HANG_N0;
             double a = 1.0 - r * r;
             double b = 2.0 * HANG_ZETA * r;
-            g[i] = 1.0 / Math.sqrt(a * a + b * b);
-            d[i] = Math.atan2(b, a);
+            double g = 1.0 / Math.sqrt(a * a + b * b);
+            if (i == 0) {
+                g0 = g;
+            } else if (i == 1) {
+                g1 = g;
+            }
+            out[2 * i] = (float) g;
+            out[2 * i + 1] = (float) Math.atan2(b, a);
         }
-        double k = 1.0 / (0.65 * g[0] + 0.35 * g[1]);
-        return new float[] {(float) (g[0] * k), (float) d[0], (float) (g[1] * k), (float) d[1], (float) (g[2] * k), (float) d[2]};
+        double k = 1.0 / (0.65 * g0 + 0.35 * g1);
+        out[0] = (float) (g0 * k);
+        out[2] = (float) (g1 * k);
+        out[4] = (float) (out[4] * k);
+        return out;
     }
 
     /** Per frame: integrates the lean (wind strength) and gust oscillators over this frame's world-clock step. */
@@ -661,18 +675,24 @@ public final class WavingFeatures {
     private static final Object COLUMN_OWNER = new Object();
 
     /** Per frame: the entities near the camera (bending), and the column field kept running for shelter. */
+    /** The client left a level (0.10.3): forget the entities chosen for bending. */
+    public static void forgetLevel() {
+        EntityPush.clear();
+    }
+
     private static void stepContact() {
+        com.solarbiscuit.atmosphera.gale.weather.BannerWind.newFrame();
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) {
-            EntityPush.count = 0;
+            EntityPush.clear();
             return;
         }
         boolean plants = features[1] != null && features[1].isActive();
         if (plants && GaleConfig.entityBendingOn.get() && GaleConfig.entityBending.get() > 0.0) {
             EntityPush.update(level, mc.gameRenderer.getMainCamera().getPosition(), mc.getFrameTime());
         } else {
-            EntityPush.count = 0;
+            EntityPush.clear();
         }
         boolean leavesOn = features[0] != null && features[0].isActive();
         Shockwaves.step((plants || leavesOn) && GaleConfig.explosionWave.get() && GaleConfig.entityBending.get() > 0.0,

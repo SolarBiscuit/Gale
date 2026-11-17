@@ -47,7 +47,7 @@ public final class ClientOpenness {
         }
         double dt = Math.min((now - lastCameraNanos) / 1.0e9, 10.0);
         lastCameraNanos = now;
-        cameraOpenness += (float) ((target - cameraOpenness) * (1.0 - Math.exp(-dt / 2.5)));
+        cameraOpenness = com.solarbiscuit.atmosphera.lib.util.AtmosMath.approach(cameraOpenness, target, (float) dt, 2.5f);
         return cameraOpenness;
     }
 

@@ -39,9 +39,16 @@ public final class GaleWind implements WindProvider {
     public static final GaleWind INSTANCE = new GaleWind();
     private static final double TAU = Math.PI * 2.0;
 
-    /** Openness per biome object (identity hash). Cleared when a level unloads, because biomes are per connection. */
-    private final Map<Biome, Float> openness = new ConcurrentHashMap<>();
-    private volatile Map<ResourceLocation, Float> overrides = Map.of();
+    /**
+     * Openness per biome object (identity hash), with the overrides it was computed from. Cleared when a level
+     * unloads, because biomes are per connection. 0.10.5: one volatile holder, replaced as a whole; before, a lookup
+     * racing a resource reload could read the old overrides and store its result after the clear, keeping a stale
+     * value until the next level unload.
+     */
+    private record Openness(Map<ResourceLocation, Float> overrides, Map<Biome, Float> cache) {
+    }
+
+    private volatile Openness openness = new Openness(Map.of(), new ConcurrentHashMap<>());
 
     /**
      * The options only a client has (0.8.0): the TOML-only {@code wind.terrain} and {@code wind.storm_strength}.
@@ -66,6 +73,15 @@ public final class GaleWind implements WindProvider {
         }
     };
     private volatile Tuning tuning = DEFAULTS;
+
+    /**
+     * 0.10.3: the client's options apply to client levels only. In singleplayer the integrated server shares this
+     * instance, and it ran its wind (Stratos's sandstorm push, the elytra wind's server side) with the client's
+     * options, while a dedicated server ran the defaults.
+     */
+    private Tuning tuningFor(Level level) {
+        return level.isClientSide() ? tuning : DEFAULTS;
+    }
 
     /** What rain means to the wind at ordinary rain (the weather service's 0.8). */
     private static final float ORDINARY_RAIN = 0.8f;
@@ -94,7 +110,7 @@ public final class GaleWind implements WindProvider {
         // ordinary rain) and both terms by its own wind factor; storm_strength is the player's or pack's multiplier.
         Weather.Sample weather = WEATHER.get();
         Weather.current(level, partialTick, weather);
-        float stormScale = tuning.stormStrength() * weather.windFactor;
+        float stormScale = tuningFor(level).stormStrength() * weather.windFactor;
         float rainScale = stormScale;
         if (weather.modelled) {
             rainScale *= Mth.clamp(weather.intensity / ORDINARY_RAIN, 0.4f, 1.6f);
@@ -128,7 +144,7 @@ public final class GaleWind implements WindProvider {
         double altitude = Mth.clamp((y - level.getSeaLevel()) / 96.0, 0.0, 0.6);
         double shelter = deepSheltered(level, x, y, z) ? 0.35 : 1.0;
         double ripple = 1.0 + 0.15 * Math.sin(x * 0.031 + t * 0.5) * Math.cos(z * 0.027 - t * 0.4);
-        double terrain = tuning.terrain() ? Terrain.factor(level, bx, bz, out.dirX, out.dirZ) : 1.0;
+        double terrain = tuningFor(level).terrain() ? Terrain.factor(level, bx, bz, out.dirX, out.dirZ) : 1.0;
         out.strength = Mth.clamp((float) (out.strength * open * (1.0 + altitude) * shelter * ripple * terrain), 0f,
                 1f);
     }
@@ -139,34 +155,41 @@ public final class GaleWind implements WindProvider {
      * thread users add the column field's closer test ({@code weather.LocalShelter}, 0.7.1).
      */
     public static boolean deepSheltered(Level level, double x, double y, double z) {
-        return y < level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z)) - 3;
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
+        // 0.10.5: an unloaded column counts as open. On a server, getHeight there loads (or generates) the chunk on
+        // the calling thread; the wind is public API (Wind.sample), so any caller could ask about such a position.
+        if (!level.hasChunk(bx >> 4, bz >> 4)) {
+            return false;
+        }
+        return y < level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz) - 3;
     }
 
     /** Wind factor of the biome at a block position: about 0.35 (caves) to 1.4 (peaks); 1 is neutral. */
     public float openness(Level level, int x, int y, int z) {
         Holder<Biome> holder = level.getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
         Biome biome = holder.value();
-        Float cached = openness.get(biome);
+        Openness o = openness;
+        Float cached = o.cache().get(biome);
         if (cached != null) {
             return cached;
         }
         Optional<ResourceKey<Biome>> key = holder.unwrapKey();
         float value = key.map(k -> {
-            Float override = overrides.get(k.location());
+            Float override = o.overrides().get(k.location());
             return override != null ? override : byName(k.location().getPath());
         }).orElse(1f);
-        openness.put(biome, value);
+        o.cache().put(biome, value);
         return value;
     }
 
     /** From the waving JSON files, at resource reload. */
     public void setOpennessOverrides(Map<ResourceLocation, Float> byBiome) {
-        overrides = byBiome;
-        openness.clear();
+        openness = new Openness(Map.copyOf(byBiome), new ConcurrentHashMap<>());
     }
 
     public void clearCaches() {
-        openness.clear();
+        openness = new Openness(openness.overrides(), new ConcurrentHashMap<>());
     }
 
     private static float byName(String path) {

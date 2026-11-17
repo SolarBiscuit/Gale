@@ -34,7 +34,49 @@ public final class BannerWind {
     private static float currentPartialTick;
     private static ModelPart currentFlag;
 
+    /**
+     * 0.10.3: the wind at each banner (direction x, z and sheltered strength) with the time it was sampled. A full
+     * {@code Wind.sample} plus the shelter test per banner per frame added up in villages; the wind there changes over
+     * seconds, so each banner re-samples at most 20 times a second. The flutter still moves every frame. Entries not
+     * used for a second are dropped. Render thread.
+     */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Sample> SAMPLES =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+
+    private static final class Sample {
+        float dirX;
+        float dirZ;
+        float strength;
+        long at;
+    }
+    private static final long RESAMPLE_NS = 50_000_000L;
+    private static final long FORGET_NS = 1_000_000_000L;
+    private static long sweptAt;
+    private static Level samplesLevel;
+
     private BannerWind() {
+    }
+
+    /**
+     * Once per frame (0.10.3): forgets the banner of the last frame if its flag was never set (a mod drawing banners
+     * itself), which kept that block entity and its level alive, and drops stale wind samples.
+     */
+    public static void newFrame() {
+        current = null;
+        currentFlag = null;
+        long now = System.nanoTime();
+        if (now - sweptAt > FORGET_NS) {
+            sweptAt = now;
+            SAMPLES.values().removeIf(s -> now - s.at > FORGET_NS);
+        }
+    }
+
+    /** The client left a level (0.10.3): nothing of it is kept. */
+    public static void forgetLevel() {
+        current = null;
+        currentFlag = null;
+        SAMPLES.clear();
+        samplesLevel = null;
     }
 
     /** Head of {@code BannerRenderer.render}: remembers the banner and the renderer's flag part. */
@@ -73,14 +115,29 @@ public final class BannerWind {
             return vanilla;
         }
         BlockPos pos = banner.getBlockPos();
-        Wind.sample(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, partialTick, WIND);
-        // 0.7.1: a roof or canopy just above the banner shelters it (the sample only counts deep shelter).
-        WIND.strength *= LocalShelter.factor(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+        if (level != samplesLevel) {
+            SAMPLES.clear();
+            samplesLevel = level;
+        }
+        long now = System.nanoTime();
+        Sample s = SAMPLES.get(pos.asLong());
+        if (s == null || now - s.at > RESAMPLE_NS) {
+            if (s == null) {
+                s = new Sample();
+                SAMPLES.put(pos.asLong(), s);
+            }
+            Wind.sample(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, partialTick, WIND);
+            // 0.7.1: a roof or canopy just above the banner shelters it (the sample only counts deep shelter).
+            s.dirX = WIND.dirX;
+            s.dirZ = WIND.dirZ;
+            s.strength = WIND.strength * LocalShelter.factor(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
+            s.at = now;
+        }
         float amount = (float) Math.min(2.0, GaleConfig.amplitude.get());
-        float drive = Math.min(WIND.strength, 1.6f) * amount;
+        float drive = Math.min(s.strength, 1.6f) * amount;
         float yaw = yawDeg * Mth.DEG_TO_RAD;
         // Wind component through the banner's face, towards its back (+: the free end blows to the back).
-        float through = WIND.dirX * -Mth.sin(yaw) + WIND.dirZ * -Mth.cos(yaw);
+        float through = s.dirX * -Mth.sin(yaw) + s.dirZ * -Mth.cos(yaw);
         float lift = Mth.clamp(0.40f * drive * through, -MAX_LIFT, MAX_LIFT);
         double phase = WavingFeatures.swayTime() * FLUTTER_CYCLES
                 + ((pos.getX() * 7 + pos.getY() * 9 + pos.getZ() * 13) & 1023) * 0.0619;

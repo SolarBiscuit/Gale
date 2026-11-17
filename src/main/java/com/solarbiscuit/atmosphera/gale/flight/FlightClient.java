@@ -62,6 +62,10 @@ public final class FlightClient {
         double speed = FlightWind.windSpeed(WIND.strength, y - ground);
         Vec3 v = player.getDeltaMovement();
         FlightWind.nudge(v.x, v.z, WIND.dirX * speed, WIND.dirZ * speed, strength, DV);
+        // 0.10.5: a NaN wind (a broken provider or value) would make the position NaN and get the player kicked.
+        if (!Double.isFinite(DV[0]) || !Double.isFinite(DV[1])) {
+            return;
+        }
         player.setDeltaMovement(v.x + DV[0], v.y, v.z + DV[1]);
     }
 }

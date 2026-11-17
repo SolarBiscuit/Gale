@@ -24,8 +24,8 @@ public final class GaleServerConfig {
     }
 
     static final ForgeConfigSpec SPEC;
-    private static final ForgeConfigSpec.EnumValue<FlightMode> MODE;
-    private static final ForgeConfigSpec.DoubleValue STRENGTH;
+    static final ForgeConfigSpec.EnumValue<FlightMode> MODE; // package: GaleClient shows it to the host (0.10.2)
+    static final ForgeConfigSpec.DoubleValue STRENGTH;
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();

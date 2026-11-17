@@ -6,7 +6,12 @@
 
 Gale is the wind mod of the [Atmosphera](https://github.com/SolarBiscuit/Atmosphera) suite for Minecraft 1.20.1 on Forge. Leaves, plants, hanging blocks and water plants sway with one shared, weather-driven wind, **without a shaderpack**: the motion is computed in the terrain shaders the game already runs, with nothing added to the frame's geometry.
 
-> **Client-only.** Gale is never required on a server and never blocks joining one. It needs [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib), and it steps aside when a shaderpack replaces the terrain shaders.
+> **Optional on both sides.** Gale is never required on a server and never blocks joining one. Installed on a server (0.9.0+), it runs the same wind there for the elytra wind and Stratos's sandstorms. It needs [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib), and it steps aside when a shaderpack replaces the terrain shaders.
+>
+> **On a server:**
+> - The wind uses the default `wind.terrain` and `wind.storm_strength` on the server (also the integrated server of a singleplayer world, since 0.10.3); those two options shape only what each player sees.
+> - Biome openness overrides from resource packs (the waving JSON files) are client assets, so a dedicated server never has them; the server's wind uses the built-in openness by biome name.
+> - The elytra wind is applied by each player's client; the server only announces whether it is allowed (`flight.mode`). It is a feel effect, not an enforced rule.
 
 ## Features
 
@@ -70,14 +75,14 @@ Bridges for Falling Leaves Forged and Atmospherics are small changes in those mo
 
 - Minecraft **1.20.1** with Forge **47.x**
 - Java **17** or newer
-- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.6.1** or newer
+- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.11.0** or newer (current builds: Gale 0.10.5, AtmospheraLib 0.11.3)
 - An Embeddium-based terrain renderer (developed and tested with Xenon 0.3.31)
 
 ## Installation
 
 1. Install AtmospheraLib and an Embeddium-based terrain renderer.
 2. Place `gale-<version>-mc1.20.1-forge.jar` in `mods`.
-3. Options are in the Atmosphera tab of Video Settings, and in `config/Atmosphera/` (before AtmospheraLib 0.6.7: `config/SolConfig/atmosphera/`, moved across automatically).
+3. Options are in the Atmosphera tab of Video Settings, and in `config/Atmosphera/` (before AtmospheraLib 0.6.7: `config/SolConfig/atmosphera/`, moved across automatically). Settings are grouped in dropdowns (closed by default, and remembered). Without Xenon or Embeddium, the library's own settings screen (the "Atmosphera..." button in Video Settings, or Config in the Mods list) shows the same groups.
 
 ## Building
 
