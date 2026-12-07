@@ -52,6 +52,7 @@ final class GaleClient {
         // 0.10.3: the left world's entities and banners are let go at once (lib 0.10.3 hook).
         com.solarbiscuit.atmosphera.lib.client.AtmosClient.onLeaveLevel(() -> {
             com.solarbiscuit.atmosphera.gale.weather.BannerWind.forgetLevel();
+            com.solarbiscuit.atmosphera.gale.weather.RopeWind.forgetLevel();
             WavingFeatures.forgetLevel();
         });
         modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(new WavingLoader()));

@@ -4,9 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.solarbiscuit.atmosphera.gale.Gale;
 import com.solarbiscuit.atmosphera.gale.GaleConfig;
 import com.solarbiscuit.atmosphera.gale.waving.WavingFeatures;
-import com.solarbiscuit.atmosphera.lib.wind.Wind;
-import com.solarbiscuit.atmosphera.lib.wind.WindVector;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -14,6 +13,7 @@ import org.joml.Quaternionf;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 /**
  * Gale 0.7.0: Connectible Chains spans swing in the wind. The mod caches each span's baked geometry, so instead of
@@ -25,7 +25,11 @@ import java.lang.invoke.MethodHandles;
  * the mod; if they are missing, the feature switches itself off once with a warning.
  */
 public final class RopeWind {
-    private static final WindVector WIND = new WindVector();
+    /**
+     * 0.10.6: the wind at each span's midpoint block, re-sampled at most 20 times a second instead of every frame
+     * (a full {@code Wind.sample} and shelter test per span per frame); the swing phase still moves every frame.
+     */
+    private static final WindSamples SAMPLES = new WindSamples();
     private static final Quaternionf ROTATION = new Quaternionf();
     /** Swing: 150 cycles per 200 s of sway time (whole cycles per wrap), slower than lanterns. */
     private static final double SWING_CYCLES = 150.0 / 200.0;
@@ -37,6 +41,16 @@ public final class RopeWind {
     private static boolean broken;
 
     private RopeWind() {
+    }
+
+    /** Once per frame (0.10.6): drops the wind samples of spans not drawn for a second. */
+    public static void newFrame() {
+        SAMPLES.sweep();
+    }
+
+    /** The client left a level (0.10.6): nothing of it is kept. */
+    public static void forgetLevel() {
+        SAMPLES.clear();
     }
 
     /** Called by the Connectible Chains mixin with the pose translated to the span's start. */
@@ -55,8 +69,8 @@ public final class RopeWind {
             if (data.getClass() != dataClass) {
                 bind(data.getClass());
             }
-            start = (Vec3) startPos.invoke(data);
-            end = (Vec3) endPos.invoke(data);
+            start = (Vec3) startPos.invokeExact(data);
+            end = (Vec3) endPos.invokeExact(data);
         } catch (Throwable t) {
             broken = true;
             Gale.LOGGER.warn("Connectible Chains swing off: its chain data changed ({})", t.toString());
@@ -85,14 +99,15 @@ public final class RopeWind {
         double midX = (start.x + end.x) * 0.5;
         double midY = (start.y + end.y) * 0.5;
         double midZ = (start.z + end.z) * 0.5;
-        Wind.sample(level, midX, midY, midZ, Minecraft.getInstance().getFrameTime(), WIND);
-        float cross = WIND.dirX * mx + WIND.dirZ * mz;
+        long key = BlockPos.asLong(Mth.floor(midX), Mth.floor(midY), Mth.floor(midZ));
+        WindSamples.Sample wind = SAMPLES.get(level, key, midX, midY, midZ, Minecraft.getInstance().getFrameTime());
+        float cross = wind.dirX * mx + wind.dirZ * mz;
         // 0.7.1: a roof just above the span shelters it; the gust swing reads the global gust, so it is scaled too.
-        float shelter = LocalShelter.factor(level, midX, midY, midZ);
-        float drive = Math.min(WIND.strength * shelter, 1.6f);
+        float shelter = wind.shelter;
+        float drive = Math.min(wind.strength * shelter, 1.6f);
         double phase = WavingFeatures.swayTime() * SWING_CYCLES + ((int) Math.floor(midX * 3 + midZ * 5) & 1023) * 0.0619;
         float theta = amount * horizontal
-                * (0.30f * drive * cross + 0.10f * shelter * WIND.gust * (float) Math.sin(Mth.TWO_PI * phase));
+                * (0.30f * drive * cross + 0.10f * shelter * wind.gust * (float) Math.sin(Mth.TWO_PI * phase));
         theta = Mth.clamp(theta, -MAX_ANGLE, MAX_ANGLE);
         if (Math.abs(theta) < 1e-4f) {
             return;
@@ -102,8 +117,11 @@ public final class RopeWind {
 
     private static void bind(Class<?> type) throws ReflectiveOperationException {
         MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-        startPos = lookup.unreflectGetter(type.getField("startPos"));
-        endPos = lookup.unreflectGetter(type.getField("endPos"));
+        // 0.10.6: adapted once to (Object)Vec3, so the per-span calls are invokeExact with no per-call type check. A
+        // field that is no longer a Vec3 fails here, and the feature switches off as before.
+        MethodType exact = MethodType.methodType(Vec3.class, Object.class);
+        startPos = lookup.unreflectGetter(type.getField("startPos")).asType(exact);
+        endPos = lookup.unreflectGetter(type.getField("endPos")).asType(exact);
         dataClass = type;
     }
 }

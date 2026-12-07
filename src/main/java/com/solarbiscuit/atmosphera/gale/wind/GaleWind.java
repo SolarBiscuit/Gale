@@ -104,13 +104,28 @@ public final class GaleWind implements WindProvider {
 
     @Override
     public void global(Level level, float partialTick, WindVector out) {
-        double t = AtmosClock.worldSeconds(level, partialTick);
+        at(level, AtmosClock.worldSeconds(level, partialTick), partialTick, tuningFor(level), out);
+    }
+
+    /**
+     * 0.10.7: the global wind at a world-clock time, for the synoptic cloud field (lib 0.11.9 {@code Wind.globalAt}).
+     * The clock terms follow {@code seconds}; rain and thunder are the level's current weather. It always uses the
+     * default tuning (storm strength 1), on both sides: the server integrates the field's drift with it and a client
+     * extrapolates that drift between keyframes, so a player's own {@code storm_strength} must not enter. With the
+     * default tuning it equals {@link #global} at {@code seconds = AtmosClock.worldSeconds(level, 1)}.
+     */
+    @Override
+    public void globalAt(Level level, double seconds, WindVector out) {
+        at(level, seconds, 1f, DEFAULTS, out);
+    }
+
+    private static void at(Level level, double t, float partialTick, Tuning tuning, WindVector out) {
         // 0.8.0: the storm terms. With vanilla weather and storm_strength 1 the factors are exactly 1, so this is
         // the wind of 0.7.x. A weather mod's state scales the rain term by how heavy its spell is (0.8 is
         // ordinary rain) and both terms by its own wind factor; storm_strength is the player's or pack's multiplier.
         Weather.Sample weather = WEATHER.get();
         Weather.current(level, partialTick, weather);
-        float stormScale = tuningFor(level).stormStrength() * weather.windFactor;
+        float stormScale = tuning.stormStrength() * weather.windFactor;
         float rainScale = stormScale;
         if (weather.modelled) {
             rainScale *= Mth.clamp(weather.intensity / ORDINARY_RAIN, 0.4f, 1.6f);

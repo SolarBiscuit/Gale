@@ -102,8 +102,17 @@ public final class WavingTable {
             Gale.LOGGER.warn("Waving table ({}): {} of {} states had no usable block-state id, {} id clashes.", when,
                     missing, c.states().length, clashes);
         }
-        publish(new WavingTable(kinds, occluding, nextVersion++ & 0xFFFFFF), when);
+        publish(new WavingTable(kinds, occluding, nextTableVersion()), when);
         return true;
+    }
+
+    /**
+     * 0.10.6: the next 24-bit table version, never 0. Block states start with a cached 0, so a table with version 0
+     * would read every state as "not waving" after the counter wrapped (2^24 rebuilds; unreachable in practice).
+     */
+    private static int nextTableVersion() {
+        int v = nextVersion++ & 0xFFFFFF;
+        return v != 0 ? v : nextVersion++ & 0xFFFFFF;
     }
 
     private static void publish(WavingTable next, String when) {

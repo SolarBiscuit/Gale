@@ -14,7 +14,6 @@ import com.solarbiscuit.atmosphera.lib.options.AtmosOption;
 import com.solarbiscuit.atmosphera.lib.shader.ShaderHook;
 import com.solarbiscuit.atmosphera.lib.shader.ShaderSnippets;
 import com.solarbiscuit.atmosphera.lib.wind.AtmosClock;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -180,7 +179,9 @@ public final class WavingFeatures {
         // Leaf flutter (0.2.0): leaves near the camera brighten and darken a little per half-block cell, as leaves
         // turning in the light. 4.5 and 6.55 cycles per sway second (whole cycles per 200 s), under 10 Hz at any speed.
         ShaderSnippets.register(features[0], ShaderHook.FRAG_PRE_FOG, ShaderSnippets.PASS_ALL, 0, """
-                    if (%s(v_AtmosMaterialBits) == 1u && gale_Flutter.x > 0.0) {
+                    // 0.10.6: leaves past the fade end (where the fade is exactly 0) stop at one dot product.
+                    if (%s(v_AtmosMaterialBits) == 1u && gale_Flutter.x > 0.0
+                            && dot(v_AtmosRelPos, v_AtmosRelPos) < gale_Flutter.z * gale_Flutter.z) {
                         float galeFd = length(v_AtmosRelPos);
                         float galeFade = (1.0 - smoothstep(gale_Flutter.y, gale_Flutter.z, galeFd))
                                 * smoothstep(2.0, 4.0, 0.5 / max(galeFd * 1.4 * atmos_Screen.y, 1e-5));
@@ -464,14 +465,20 @@ public final class WavingFeatures {
             // Lib dev clock override (lib 0.6.1): a held sway time, for frame-exact test shots.
             swayTime = held % SWAY_WRAP;
         }
-        ClientLevel level = Minecraft.getInstance().level;
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
         if (level != null) {
+            // 0.10.6: the camera openness is updated here, once per frame, before the rain tilt reads it; it was
+            // updated by the uniform writer later in the frame, so the tilt used the previous frame's value.
+            Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+            cameraOpenness = ClientOpenness.update(level, eye.x, eye.y, eye.z);
             stepDrive(level);
             // 0.4.0: rain and snow lean with the same smoothed drive the lanterns follow.
             com.solarbiscuit.atmosphera.gale.weather.RainTilt.step(DRIVE_WIND.dirX, DRIVE_WIND.dirZ,
                     driveStarted ? leanX : DRIVE_WIND.strength, driveStarted ? gustX : DRIVE_WIND.gust, cameraOpenness);
         } else {
             driveStarted = false;
+            cameraOpenness = 1f;
         }
     }
 
@@ -487,14 +494,11 @@ public final class WavingFeatures {
             return;
         }
         out[0] = (float) swayTime;
-        Camera camera = mc.gameRenderer.getMainCamera();
-        Vec3 eye = camera.getPosition();
-        out[2] = ClientOpenness.update(level, eye.x, eye.y, eye.z);
-        cameraOpenness = out[2];
+        out[2] = cameraOpenness;
         out[3] = level.getSeaLevel();
     }
 
-    /** The eased biome openness at the camera from the last uniform write (rain tilt, 0.4.0). */
+    /** The eased biome openness at the camera, updated once per frame in {@link #stepSwayTime} (0.10.6). */
     private static float cameraOpenness = 1f;
 
     // ---- Field (0.5.0): storm tempo and gust patches ----
@@ -682,6 +686,7 @@ public final class WavingFeatures {
 
     private static void stepContact() {
         com.solarbiscuit.atmosphera.gale.weather.BannerWind.newFrame();
+        com.solarbiscuit.atmosphera.gale.weather.RopeWind.newFrame();
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) {
@@ -898,8 +903,12 @@ public final class WavingFeatures {
                 float galeRad = galeE.w - 2.0 * galeK;
                 vec3 galeD = galeRel - galeE.xyz;
                 if (galeD.y < -0.5 || galeD.y > 2.5) return vec3(0.0);
-                float galeDist = length(galeD.xz);
-                float galeF = 1.0 - smoothstep(galeRad * 0.4, galeRad + 0.5, galeDist);
+                // 0.10.6: outside radius + 0.5 the falloff is exactly 0; test it before the square root.
+                float galeMaxR = galeRad + 0.5;
+                float galeDistSq = dot(galeD.xz, galeD.xz);
+                if (galeDistSq >= galeMaxR * galeMaxR) return vec3(0.0);
+                float galeDist = sqrt(galeDistSq);
+                float galeF = 1.0 - smoothstep(galeRad * 0.4, galeMaxR, galeDist);
                 if (galeF <= 0.0) return vec3(0.0);
                 vec2 galeDir = galeD.xz / max(galeDist, 1e-3) * min(galeDist * 1000.0, 1.0);
                 return vec3(galeDir.x * 0.25, -0.12, galeDir.y * 0.25) * (galeF * galeK * (1.0 / 7.0));

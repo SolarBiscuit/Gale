@@ -2,8 +2,6 @@ package com.solarbiscuit.atmosphera.gale.weather;
 
 import com.solarbiscuit.atmosphera.gale.GaleConfig;
 import com.solarbiscuit.atmosphera.gale.waving.WavingFeatures;
-import com.solarbiscuit.atmosphera.lib.wind.Wind;
-import com.solarbiscuit.atmosphera.lib.wind.WindVector;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -24,7 +22,6 @@ import net.minecraft.world.level.block.state.properties.RotationSegment;
  * {@code flag.xRot} moves the flag's free end towards {@code R_y(yaw) (0, 0, -1) = (-sin yaw, 0, -cos yaw)}.
  */
 public final class BannerWind {
-    private static final WindVector WIND = new WindVector();
     /** Flutter: 260 cycles per 200 s of sway time (whole cycles per wrap), about 0.4 Hz at the default speed. */
     private static final double FLUTTER_CYCLES = 260.0 / 200.0;
     private static final float MAX_LIFT = 0.6f;
@@ -35,24 +32,10 @@ public final class BannerWind {
     private static ModelPart currentFlag;
 
     /**
-     * 0.10.3: the wind at each banner (direction x, z and sheltered strength) with the time it was sampled. A full
-     * {@code Wind.sample} plus the shelter test per banner per frame added up in villages; the wind there changes over
-     * seconds, so each banner re-samples at most 20 times a second. The flutter still moves every frame. Entries not
-     * used for a second are dropped. Render thread.
+     * 0.10.3: the wind at each banner, re-sampled at most 20 times a second (0.10.6: the cache shared with
+     * {@link RopeWind}). The flutter still moves every frame. Render thread.
      */
-    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Sample> SAMPLES =
-            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
-
-    private static final class Sample {
-        float dirX;
-        float dirZ;
-        float strength;
-        long at;
-    }
-    private static final long RESAMPLE_NS = 50_000_000L;
-    private static final long FORGET_NS = 1_000_000_000L;
-    private static long sweptAt;
-    private static Level samplesLevel;
+    private static final WindSamples SAMPLES = new WindSamples();
 
     private BannerWind() {
     }
@@ -64,11 +47,7 @@ public final class BannerWind {
     public static void newFrame() {
         current = null;
         currentFlag = null;
-        long now = System.nanoTime();
-        if (now - sweptAt > FORGET_NS) {
-            sweptAt = now;
-            SAMPLES.values().removeIf(s -> now - s.at > FORGET_NS);
-        }
+        SAMPLES.sweep();
     }
 
     /** The client left a level (0.10.3): nothing of it is kept. */
@@ -76,7 +55,6 @@ public final class BannerWind {
         current = null;
         currentFlag = null;
         SAMPLES.clear();
-        samplesLevel = null;
     }
 
     /** Head of {@code BannerRenderer.render}: remembers the banner and the renderer's flag part. */
@@ -115,26 +93,10 @@ public final class BannerWind {
             return vanilla;
         }
         BlockPos pos = banner.getBlockPos();
-        if (level != samplesLevel) {
-            SAMPLES.clear();
-            samplesLevel = level;
-        }
-        long now = System.nanoTime();
-        Sample s = SAMPLES.get(pos.asLong());
-        if (s == null || now - s.at > RESAMPLE_NS) {
-            if (s == null) {
-                s = new Sample();
-                SAMPLES.put(pos.asLong(), s);
-            }
-            Wind.sample(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5, partialTick, WIND);
-            // 0.7.1: a roof or canopy just above the banner shelters it (the sample only counts deep shelter).
-            s.dirX = WIND.dirX;
-            s.dirZ = WIND.dirZ;
-            s.strength = WIND.strength * LocalShelter.factor(level, pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
-            s.at = now;
-        }
+        WindSamples.Sample s = SAMPLES.get(level, pos.asLong(), pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
+                partialTick);
         float amount = (float) Math.min(2.0, GaleConfig.amplitude.get());
-        float drive = Math.min(s.strength, 1.6f) * amount;
+        float drive = Math.min(s.strength * s.shelter, 1.6f) * amount;
         float yaw = yawDeg * Mth.DEG_TO_RAD;
         // Wind component through the banner's face, towards its back (+: the free end blows to the back).
         float through = s.dirX * -Mth.sin(yaw) + s.dirZ * -Mth.cos(yaw);

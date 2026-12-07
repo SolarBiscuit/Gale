@@ -65,7 +65,7 @@ The figures below are the project's own measurements, taken with the in-repo sce
 | Release | Theme | Content |
 |---|---|---|
 | 0.1.x | Foundation | Weather-driven wind, sway for leaves, plants and hanging blocks, LOD canopy, cheaper meshing |
-| 0.2.x | Response (**current: 0.2.1**) | Hanging blocks as oscillators, leaf flutter, wind axes from AtmospheraLib |
+| 0.2.x | Response (last: 0.2.1) | Hanging blocks as oscillators, leaf flutter, wind axes from AtmospheraLib |
 | 0.3.0 | Contact | Entity bending, shelter from the column field, chain lever arm† |
 | 0.4.0 | Weather | Rain streaks that lean with the wind |
 
@@ -75,7 +75,7 @@ Bridges for Falling Leaves Forged and Atmospherics are small changes in those mo
 
 - Minecraft **1.20.1** with Forge **47.x**
 - Java **17** or newer
-- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.11.0** or newer (current builds: Gale 0.10.5, AtmospheraLib 0.11.3)
+- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.11.0** or newer (current builds: Gale 0.10.7, AtmospheraLib 0.11.9)
 - An Embeddium-based terrain renderer (developed and tested with Xenon 0.3.31)
 
 ## Installation
