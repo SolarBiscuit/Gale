@@ -202,6 +202,7 @@ public final class WavingFeatures {
         lod(features[1], cls, 2, "90.0, 210.0, 0.13, 0.45, 1.0", 0.13, true);
         lod(features[2], cls, 2, "90.0, 210.0, 0.13, 0.45, 1.0", 0.13, true);
         lod(features[3], cls, 3, "40.0, 100.0, 0.11, 0.0, 0.15", 0.11, true);
+        applyLodRefresh();
     }
 
     /**
@@ -728,7 +729,28 @@ public final class WavingFeatures {
         out[2] = 24f;
     }
 
+    /** 0.10.8: the LOD refresh rate last given to the lib (-1 = not yet). */
+    private static int appliedLodRefresh = -1;
+
+    /**
+     * 0.10.8 (lib 0.12.0 setLodRefreshHz): how often NeoVoxy redraws swaying LODs while the camera stands still. The
+     * lib's default for waving foliage is every frame, which forced every-frame LOD redraws for the whole family; the
+     * {@code lod_sway_refresh} option (0 = every frame) is applied when it changes.
+     */
+    private static void applyLodRefresh() {
+        int hz = GaleConfig.lodSwayRefresh.get();
+        if (hz != appliedLodRefresh) {
+            appliedLodRefresh = hz;
+            for (AtmosFeature feature : features) {
+                if (feature != null) {
+                    com.solarbiscuit.atmosphera.lib.compat.voxy.VoxyBridge.setLodRefreshHz(feature, hz);
+                }
+            }
+        }
+    }
+
     private static void writeLod(float[] out) {
+        applyLodRefresh();
         out[0] = GaleConfig.lodSway.get() ? 1f : 0f;
         out[1] = (float) (GaleConfig.lodSwayDistance.get() * Minecraft.getInstance().options.getEffectiveRenderDistance() * 16.0);
         out[2] = GaleConfig.lodShimmer.get().floatValue();

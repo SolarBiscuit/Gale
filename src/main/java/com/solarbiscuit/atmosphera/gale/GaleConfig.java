@@ -18,6 +18,7 @@ public final class GaleConfig {
     public static AtmosOption<Boolean> lodSway;
     public static AtmosOption<Double> lodSwayDistance;
     public static AtmosOption<Double> lodShimmer;
+    public static AtmosOption<Integer> lodSwayRefresh;
     public static AtmosOption<Boolean> hangingSwing;
     public static AtmosOption<Double> leafFlutter;
     public static AtmosOption<Boolean> entityBendingOn;
@@ -145,15 +146,19 @@ public final class GaleConfig {
                 "While gliding, the wind pushes you (headwind slows, tailwind speeds you up, crosswind drifts you), "
                         + "when the server runs it (always in singleplayer). Off: you decline it on this client.");
 
-        config.section("lod", "Distant terrain","Voxy LODs: foliage keeps moving past the vanilla render distance (needs AtmospheraLib's Voxy LOD shading, no shader pack).");
+        config.section("lod", "Distant terrain","LODs (NeoVoxy or Distant Horizons): foliage keeps moving past the vanilla render distance (needs AtmospheraLib's LOD shading, no shader pack).");
         lodSway = config.toggle("lod_sway", true, ChangeTier.LIVE, "Sway on LODs",
-                "Distant Voxy/NeoVoxy LOD foliage sways too. Close to the render distance it moves exactly like the "
-                        + "blocks nearby, further out the motion turns into light rolling over canopies and fields as gusts pass.");
+                "Distant LOD foliage sways too. Close to the render distance it moves exactly like the "
+                        + "blocks nearby, further out the motion turns into light rolling over canopies and fields as gusts pass. "
+                        + "On Distant Horizons only that light shows: its LOD faces are merged, and moving them would open cracks.");
         lodSwayDistance = config.percent("lod_sway_distance", 2.5, 1.0, 4.0, ChangeTier.LIVE, "LOD sway distance",
                 "How far LOD foliage keeps moving, as a share of the vanilla render distance (250% = 2.5 times as far).");
         lodShimmer = config.percent("lod_canopy_shimmer", 0.05, 0.0, 0.15, ChangeTier.LIVE, "Wind sheen",
                 "Strength of the waves of light that gusts send over foliage: on distant LOD canopies and fields, and "
                         + "up close while waving.wind_sheen is on in the file (0% = no shading change).");
+        lodSwayRefresh = config.slider("lod_sway_refresh", 30, 0, 60, 5, ChangeTier.LIVE, "LOD sway refresh",
+                "NeoVoxy only: how many times a second it redraws swaying LODs while the camera stands still (0 = every "
+                        + "frame). Lower saves GPU time; the far sway is slow, so 30 looks the same. Distant Horizons draws every frame.");
         config.register();
     }
 }
