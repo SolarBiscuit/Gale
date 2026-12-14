@@ -1,6 +1,7 @@
 package com.solarbiscuit.atmosphera.gale.wind;
 
 import com.solarbiscuit.atmosphera.lib.wind.AtmosClock;
+import com.solarbiscuit.atmosphera.lib.wind.Wind;
 import com.solarbiscuit.atmosphera.lib.wind.WindProvider;
 import com.solarbiscuit.atmosphera.lib.wind.WindVector;
 import com.solarbiscuit.atmosphera.lib.world.Weather;
@@ -11,7 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.Map;
 import java.util.Optional;
@@ -151,7 +151,13 @@ public final class GaleWind implements WindProvider {
 
     @Override
     public void sample(Level level, double x, double y, double z, float partialTick, WindVector out) {
-        global(level, partialTick, out);
+        // 0.11.0: the library keeps this frame's global wind (lib 0.14.0), so a render-thread caller with many positions
+        // (banners, ropes, particles) computes it once. The check keeps this off another provider's wind.
+        if (Wind.provider() == this) {
+            Wind.global(level, partialTick, out);
+        } else {
+            global(level, partialTick, out);
+        }
         double t = AtmosClock.worldSeconds(level, partialTick);
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
@@ -159,7 +165,9 @@ public final class GaleWind implements WindProvider {
         double altitude = Mth.clamp((y - level.getSeaLevel()) / 96.0, 0.0, 0.6);
         double shelter = deepSheltered(level, x, y, z) ? 0.35 : 1.0;
         double ripple = 1.0 + 0.15 * Math.sin(x * 0.031 + t * 0.5) * Math.cos(z * 0.027 - t * 0.4);
-        double terrain = tuningFor(level).terrain() ? Terrain.factor(level, bx, bz, out.dirX, out.dirZ) : 1.0;
+        // 0.11.0: under a ceiling (the Nether) the heightmap is the flat roof, where the factor is always 1.
+        double terrain = tuningFor(level).terrain() && !level.dimensionType().hasCeiling()
+                ? Terrain.factor(level, bx, bz, out.dirX, out.dirZ) : 1.0;
         out.strength = Mth.clamp((float) (out.strength * open * (1.0 + altitude) * shelter * ripple * terrain), 0f,
                 1f);
     }
@@ -174,10 +182,22 @@ public final class GaleWind implements WindProvider {
         int bz = Mth.floor(z);
         // 0.10.5: an unloaded column counts as open. On a server, getHeight there loads (or generates) the chunk on
         // the calling thread; the wind is public API (Wind.sample), so any caller could ask about such a position.
-        if (!level.hasChunk(bx >> 4, bz >> 4)) {
-            return false;
-        }
-        return y < level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz) - 3;
+        // 0.11.0: one chunk lookup instead of two.
+        int surface = Terrain.height(level, bx, bz);
+        return surface != Terrain.UNLOADED && y < surface - 3;
+    }
+
+    /** {@link #surface} where the chunk is not loaded (0.11.0). */
+    public static final int NO_SURFACE = Terrain.UNLOADED;
+
+    /** 0.11.0: y of the first free block above the motion-blocking surface, or {@link #NO_SURFACE}. Loads nothing. */
+    public static int surface(Level level, int x, int z) {
+        return Terrain.height(level, x, z);
+    }
+
+    /** 0.11.0: the terrain speed factor at a column for this wind (0.6 in the lee to 1.8 on a crest), cached per cell. */
+    public static float terrainFactor(Level level, int x, int z, float dirX, float dirZ) {
+        return Terrain.factor(level, x, z, dirX, dirZ);
     }
 
     /** Wind factor of the biome at a block position: about 0.35 (caves) to 1.4 (peaks); 1 is neutral. */
@@ -208,7 +228,8 @@ public final class GaleWind implements WindProvider {
     }
 
     private static float byName(String path) {
-        if (has(path, "cave", "underground", "deep_dark", "cavern", "dripstone", "lush")) {
+        // 0.11.0: without "lush", which also caught surface biomes (lush_desert, lush_savanna); lush_caves has "cave".
+        if (has(path, "cave", "underground", "deep_dark", "cavern", "dripstone")) {
             return 0.35f;
         }
         if (has(path, "peak", "windswept", "slopes", "cliff", "mountain", "highland", "plateau")) {

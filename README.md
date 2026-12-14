@@ -36,6 +36,13 @@ This is the feature set Gale will have when its [roadmap](#roadmap) is complete.
 - **Swing like real objects.** Lanterns, chains, vines, weeping and cave vines, and hanging roots respond to the wind as driven, damped oscillators: they lag a gust, overshoot and settle, and their quick flutter fades while the slow swing grows.
 - **Chain lever arm†.** Long chains and vines swing more the further they hang from their anchor, with a depth rule that is identical on both sides of a chunk-section boundary.
 
+### Visible wind
+
+- **Wind streaks.** In a breeze or storm, faint lines cross open land, and lines of air rush past you while you glide.
+- **Local gusts.** Small gusts run over fields and canopies; the foliage inside one sways harder and leans.
+- **Blowing snow and sand.** Strong wind lifts wisps off the ground, most of all on crests.
+- **Drifting particles.** Smoke and petals are carried by the wind outdoors. Packs can add particles in `assets/<namespace>/wind/particles.json`.
+
 ### Everything else
 
 - **Per-class tuning.** Sway amount and speed, hanging swing and leaf flutter are separate options, and most apply live.
@@ -68,6 +75,7 @@ The figures below are the project's own measurements, taken with the in-repo sce
 | 0.2.x | Response (last: 0.2.1) | Hanging blocks as oscillators, leaf flutter, wind axes from AtmospheraLib |
 | 0.3.0 | Contact | Entity bending, shelter from the column field, chain lever arm† |
 | 0.4.0 | Weather | Rain streaks that lean with the wind |
+| 0.11.0 | Visible wind | Wind streaks, local gusts, blowing snow and sand, drifting particles |
 
 Bridges for Falling Leaves Forged and Atmospherics are small changes in those mods and are tracked outside this repository. Dates are not promised. Each feature release is a minor version (0.X.0). Version 1.0.0 is only used when the project is declared complete.
 
@@ -75,14 +83,14 @@ Bridges for Falling Leaves Forged and Atmospherics are small changes in those mo
 
 - Minecraft **1.20.1** with Forge **47.x**
 - Java **17** or newer
-- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.12.0** or newer (current builds: Gale 0.10.8, AtmospheraLib 0.12.1)
+- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.15.0** or newer (current builds: Gale 0.11.0, AtmospheraLib 0.15.0)
 - An Embeddium-based terrain renderer (developed and tested with Xenon 0.3.31)
 
 ## Installation
 
 1. Install AtmospheraLib and an Embeddium-based terrain renderer.
 2. Place `gale-<version>-mc1.20.1-forge.jar` in `mods`.
-3. Options are in the Atmosphera tab of Video Settings, and in `config/Atmosphera/` (before AtmospheraLib 0.6.7: `config/SolConfig/atmosphera/`, moved across automatically). Settings are grouped in dropdowns (closed by default, and remembered). Without Xenon or Embeddium, the library's own settings screen (the "Atmosphera..." button in Video Settings, or Config in the Mods list) shows the same groups.
+3. Options are in Video Settings (a page per mod, and Atmosphera Home for all of them: whole mods on or off, presets, profiles), and in `config/Atmosphera/` (before AtmospheraLib 0.6.7: `config/SolConfig/atmosphera/`, moved across automatically). Settings are grouped in dropdowns (closed by default, and remembered). Without Xenon or Embeddium, the library's own settings screen (the "Atmosphera..." button in Video Settings, or Config in the Mods list) shows the same groups.
 
 ## Building
 

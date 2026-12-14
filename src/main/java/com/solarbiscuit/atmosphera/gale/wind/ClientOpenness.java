@@ -40,7 +40,7 @@ public final class ClientOpenness {
         lastCameraX = x;
         lastCameraY = y;
         lastCameraZ = z;
-        if (lastCameraNanos == 0 || jump) {
+        if (jump) {
             lastCameraNanos = now;
             cameraOpenness = target;
             return cameraOpenness;
@@ -51,7 +51,7 @@ public final class ClientOpenness {
         return cameraOpenness;
     }
 
-    /** When a level unloads: the next update snaps. */
+    /** The client left a level (0.11.0: was any level's unload, also the integrated server's): the next update snaps. */
     public static void clear() {
         lastCameraLevel = null;
     }

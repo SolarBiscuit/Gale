@@ -2,6 +2,7 @@ package com.solarbiscuit.atmosphera.gale.wind;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
@@ -82,12 +83,17 @@ final class Terrain {
         return value;
     }
 
-    /** Height of the surface at a column, or -1 when its chunk is not loaded. */
-    private static int height(Level level, int x, int z) {
-        if (!level.hasChunk(x >> 4, z >> 4)) {
-            return -1;
-        }
-        return level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+    /** {@link #height} of a column whose chunk is not loaded. 0.11.0: was -1, a real height since worlds go to -64. */
+    static final int UNLOADED = Integer.MIN_VALUE;
+
+    /**
+     * {@code Level.getHeight} (the first free block above the surface) at a column, or {@link #UNLOADED}. Never loads a
+     * chunk or waits for one, and looks it up once. Off the server thread, a server level counts as unloaded.
+     */
+    static int height(Level level, int x, int z) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        // The chunk's own height is the surface block itself, one below the level's.
+        return chunk == null ? UNLOADED : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
     }
 
     private static float compute(Level level, int cx, int cz, int bucket) {
@@ -105,8 +111,8 @@ final class Terrain {
         int down8 = height(level, round(cx + dx * 8f), round(cz + dz * 8f));
         int up16 = height(level, round(cx - dx * 16f), round(cz - dz * 16f));
         int down16 = height(level, round(cx + dx * 16f), round(cz + dz * 16f));
-        if (h0 < 0 || left8 < 0 || right8 < 0 || left16 < 0 || right16 < 0 || up8 < 0 || down8 < 0 || up16 < 0
-                || down16 < 0) {
+        if (h0 == UNLOADED || left8 == UNLOADED || right8 == UNLOADED || left16 == UNLOADED || right16 == UNLOADED
+                || up8 == UNLOADED || down8 == UNLOADED || up16 == UNLOADED || down16 == UNLOADED) {
             return 1f;
         }
 

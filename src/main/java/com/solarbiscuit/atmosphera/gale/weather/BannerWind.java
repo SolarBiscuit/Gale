@@ -80,7 +80,7 @@ public final class BannerWind {
     /** The flag angle for this banner this frame, or {@code vanilla} when the option is off or there is no level. */
     public static float flagAngle(BannerBlockEntity banner, float partialTick, float vanilla) {
         Level level = banner.getLevel();
-        if (level == null || !GaleConfig.banners.get()) {
+        if (level == null || !GaleConfig.banners.get() || !GaleConfig.moduleOn()) {
             return vanilla;
         }
         BlockState state = banner.getBlockState();

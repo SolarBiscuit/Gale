@@ -54,13 +54,14 @@ import java.util.Optional;
  *   "hanging": ["minecraft:lantern[hanging=true]"],
  *   "chains":  ["somemod:rope[up=true]"],   // hanging, and marked as a chain (chain_sway, no crack with lanterns)
  *   "aquatic": ["minecraft:kelp"],
+ *   "heavy":   ["minecraft:big_dripleaf"],    // 0.11.0: plants that sway very little, and only 4 blocks tall or more
  *   "none":    ["minecraft:sea_pickle"],      // never waves
  *   "biome_openness": { "minecraft:plains": 1.3 } }   // wind factor per biome (1 = neutral)
  * }</pre>
  */
 public final class WavingLoader extends SimplePreparableReloadListener<WavingLoader.Result> {
-    /** The last key, {@code chains}, is hanging plus the chain mark (see {@link #valueOf}). */
-    private static final String[] KEYS = {"none", "leaves", "plants", "hanging", "aquatic", "chains"};
+    /** The last two, {@code chains} and {@code heavy}, are a class plus a mark (see {@link #valueOf}). */
+    private static final String[] KEYS = {"none", "leaves", "plants", "hanging", "aquatic", "chains", "heavy"};
     private static final ResourceLocation BLACKLIST_SOURCE = new ResourceLocation(Gale.MOD_ID, "blacklist");
 
     /** A {@code #tag} entry, kept for {@link #classify}, because the tag's blocks are only known once tags are bound. */
@@ -84,9 +85,13 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
     /** The blacklist the current classification was built with. */
     private static volatile List<? extends String> appliedBlacklist = List.of();
 
-    /** The table value of a JSON key: its class, and for {@code chains} also the chain mark. */
+    /** The table value of a JSON key: its class, for {@code chains} and {@code heavy} with their mark. */
     private static byte valueOf(int key) {
-        return key == KEYS.length - 1 ? WavingTable.CHAIN_HANGING : (byte) key;
+        return switch (KEYS[key]) {
+            case "chains" -> WavingTable.CHAIN_HANGING;
+            case "heavy" -> WavingTable.HEAVY_PLANTS;
+            default -> (byte) key;
+        };
     }
 
     @Override

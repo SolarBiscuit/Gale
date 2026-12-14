@@ -2,6 +2,7 @@ package com.solarbiscuit.atmosphera.gale.waving;
 
 import com.solarbiscuit.atmosphera.gale.Gale;
 import com.solarbiscuit.atmosphera.gale.GaleConfig;
+import com.solarbiscuit.atmosphera.gale.wind.Breeze;
 import com.solarbiscuit.atmosphera.gale.wind.ClientOpenness;
 import com.solarbiscuit.atmosphera.lib.feature.AtmosFeature;
 import com.solarbiscuit.atmosphera.lib.feature.Capability;
@@ -90,6 +91,14 @@ public final class WavingFeatures {
                     + "w floor(final radius) * 32 + front radius (0 = none)", out -> Shockwaves.write(n, out));
         }
 
+        FrameUniforms.vec4("gale_PuffBound", "local gusts: xy centre (x, z) of the circle holding them all, relative to the camera, "
+                + "z its radius squared (0 = no gust)", Puffs::writeBound);
+        for (int i = 0; i < Puffs.MAX; i++) {
+            int n = i;
+            FrameUniforms.vec4("gale_Puff" + i, "local gust " + i + ": xy centre (x, z) relative to the camera, z 1 / radius "
+                    + "squared, w strength (0 = none)", out -> Puffs.write(n, out));
+        }
+
         String cls = waveClass.glslMacro();
         String anc = anchor.glslMacro();
         // n1/n2: cycles per 200 s (0.55 and 1.25 Hz for leaves), amp: blocks at energy 1, lean: steady bend
@@ -130,6 +139,10 @@ public final class WavingFeatures {
                                 galeHangOff = gale_arc(galeHangOff, 1.0 / max(galeLever, 0.3333));
                             }
                             position += galeHangOff;
+                        } else if (%5$s(atmos_LightBits) != 0u) {
+                            // 0.11.0: big dripleaf on a tall stem: 15%% of a plant's sway, slower, over 3 blocks of stem.
+                            position += gale_offsetS(atmos_worldPos(position), 60.0, 140.0, 0.02, 0.45, 1.0, galeShelter)
+                                    * gale_bend(%4$s(atmos_LightBits));
                         } else {
                             vec3 galeOff = gale_offsetS(atmos_worldPos(position), 90.0, 210.0, 0.13, 0.45, 1.0, galeShelter);
                             vec3 galeExtra = vec3(0.0);
@@ -183,10 +196,13 @@ public final class WavingFeatures {
                     if (%s(v_AtmosMaterialBits) == 1u && gale_Flutter.x > 0.0
                             && dot(v_AtmosRelPos, v_AtmosRelPos) < gale_Flutter.z * gale_Flutter.z) {
                         float galeFd = length(v_AtmosRelPos);
-                        float galeFade = (1.0 - smoothstep(gale_Flutter.y, gale_Flutter.z, galeFd))
-                                * smoothstep(2.0, 4.0, 0.5 / max(galeFd * 1.4 * atmos_Screen.y, 1e-5));
+                        // 0.11.0: without the pixel-size term, which is 1 over the whole fade range on any window taller
+                        // than 270 pixels.
+                        float galeFade = 1.0 - smoothstep(gale_Flutter.y, gale_Flutter.z, galeFd);
                         if (galeFade > 0.0) {
-                            uvec3 galeQ = uvec3(ivec3(floor((v_AtmosRelPos + atmos_CameraPos.xyz) * 2.0)));
+                            // 0.11.0: wrapped at 8192 half blocks (the 4096-block wrap of atmos_CameraPos), so the pattern
+                            // stays put when the camera crosses a wrap.
+                            uvec3 galeQ = uvec3(ivec3(floor((v_AtmosRelPos + atmos_CameraPos.xyz) * 2.0)) & 8191);
                             uint galeHash = (galeQ.x * 73856093u) ^ (galeQ.y * 19349663u) ^ (galeQ.z * 83492791u);
                             galeHash = (galeHash ^ (galeHash >> 13u)) * 1274126177u;
                             float galeH = float(galeHash & 65535u) * (1.0 / 65535.0);
@@ -202,7 +218,7 @@ public final class WavingFeatures {
         lod(features[1], cls, 2, "90.0, 210.0, 0.13, 0.45, 1.0", 0.13, true);
         lod(features[2], cls, 2, "90.0, 210.0, 0.13, 0.45, 1.0", 0.13, true);
         lod(features[3], cls, 3, "40.0, 100.0, 0.11, 0.0, 0.15", 0.11, true);
-        applyLodRefresh();
+        // The LOD refresh rate follows in writeLod: the settings are not loaded yet here, and a development run throws.
     }
 
     /**
@@ -323,6 +339,38 @@ public final class WavingFeatures {
         return WavingTable.isChain(state);
     }
 
+    /** 0.11.0: heavy plants move only in columns of at least this many blocks: three stems and the leaf. */
+    private static final int HEAVY_MIN = 4;
+
+    /**
+     * 0.11.0: how many heavy blocks are under this one (0..3, capped), or -1 when its whole column is shorter than
+     * {@link #HEAVY_MIN}. Every block of a column gets the same answer, so the joints between them never open.
+     */
+    private static int heavyHeight(BlockAndTintGetter level, BlockPos pos) {
+        int below = 0;
+        while (below < HEAVY_MIN - 1 && heavyAt(level, pos, -below - 1)) {
+            below++;
+        }
+        int total = below + 1;
+        for (int up = 1; total < HEAVY_MIN; up++, total++) {
+            if (!heavyAt(level, pos, up)) {
+                return -1;
+            }
+        }
+        return below;
+    }
+
+    private static boolean heavyAt(BlockAndTintGetter level, BlockPos pos, int dy) {
+        int local = (pos.getY() & 15) + dy;
+        if (local >= -2 && local <= 17) {
+            return WavingTable.isHeavy(MeshHooks.blockAt(level, pos.getX(), pos.getY() + dy, pos.getZ()));
+        }
+        // Three blocks away across a section border is outside the mesher's slice (2 blocks): ask the level itself. Only
+        // the lowest and highest block of a section get here, and only for dripleaf.
+        ClientLevel world = Minecraft.getInstance().level;
+        return world != null && WavingTable.isHeavy(world.getBlockState(pos.offset(0, dy, 0)));
+    }
+
     private static WaveHook anchoredHook(byte kind, int classValue) {
         return new WaveHook(kind, waveClass.set(0, classValue), true);
     }
@@ -349,13 +397,22 @@ public final class WavingFeatures {
 
         @Override
         public int materialBits(BlockState state, BlockPos pos, BlockAndTintGetter level) {
-            return WavingTable.kind(state) == kind ? material : 0;
+            if (WavingTable.kind(state) != kind) {
+                return 0;
+            }
+            // 0.11.0: a dripleaf on a short stem stays still.
+            return WavingTable.isHeavy(state) && heavyHeight(level, pos) < 0 ? 0 : material;
         }
 
         @Override
         public int lightBits(BlockState state, BlockPos pos, BlockAndTintGetter level) {
             if (!anchored || WavingTable.kind(state) != kind) {
                 return 0;
+            }
+            if (WavingTable.isHeavy(state)) {
+                // 0.11.0: marked by the chain bit without the hanging bit; the lever holds blocks above the root + 1.
+                int height = heavyHeight(level, pos);
+                return height < 0 ? pinned : lever.set(chainMark.set(0, 1), height + 1);
             }
             // Inside a column (same class towards the root): this block's root edge moves like the block it
             // touches, so leave it free.
@@ -399,7 +456,8 @@ public final class WavingFeatures {
 
         @Override
         public int lodMaterialBits(BlockState state) {
-            return WavingTable.kind(state) == kind ? material : 0;
+            // 0.11.0: LODs cannot count a stem, so heavy plants stay still there (their sway is 0.02 blocks).
+            return WavingTable.kind(state) == kind && !WavingTable.isHeavy(state) ? material : 0;
         }
 
         /** LOD 0 quads stay one voxel wide (per-vertex sway); plants pin the bottom of a column, hanging blocks the top. */
@@ -415,6 +473,11 @@ public final class WavingFeatures {
         @Override
         public int vertexLightBits(BlockState state, int bits, float x, float y, float z) {
             int stored = lever.get(bits);
+            if (!top && chainMark.get(bits) != 0) {
+                // 0.11.0: height above the root in half blocks, capped at 3 blocks (code 1..7, as the bend profile's).
+                float h = stored - 1 + Math.max(0f, Math.min(1f, y));
+                return lever.set(bits, 1 + Math.round(2f * Math.min(h, HEAVY_MIN - 1)));
+            }
             if (stored > 0 && !top) {
                 // 0.6.0: u = height above the column's root / the column height (both capped at 2 blocks), stored as
                 // 1 + round(6u). The top edge of one block and the bottom edge of the block above give the same u.
@@ -477,9 +540,16 @@ public final class WavingFeatures {
             // 0.4.0: rain and snow lean with the same smoothed drive the lanterns follow.
             com.solarbiscuit.atmosphera.gale.weather.RainTilt.step(DRIVE_WIND.dirX, DRIVE_WIND.dirZ,
                     driveStarted ? leanX : DRIVE_WIND.strength, driveStarted ? gustX : DRIVE_WIND.gust, cameraOpenness);
+            // 0.11.0 "Visible wind": the breeze at the camera and the local gusts it sends over the foliage.
+            Breeze.step(level, leanX, cameraOpenness, mc.getFrameTime());
+            boolean gusts = GaleConfig.localGusts.get() && GaleConfig.waving.enabled().get() && GaleConfig.moduleOn();
+            Puffs.step(level, eye, Math.min(dt, 0.25), gusts ? GaleConfig.localGustStrength.get() : 0.0, Breeze.level(),
+                    leanX, DRIVE_WIND.dirX, DRIVE_WIND.dirZ);
         } else {
             driveStarted = false;
             cameraOpenness = 1f;
+            Breeze.clear();
+            Puffs.clear();
         }
     }
 
@@ -487,7 +557,9 @@ public final class WavingFeatures {
     private static void writeWave(float[] out) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        out[1] = (float) (GaleConfig.amplitude.get() * AMOUNT_SCALE);
+        // 0.11.0: foliage sways up to 25% further in breezy weather, with the local gusts.
+        double breezy = GaleConfig.localGusts.get() ? 1.0 + 0.25 * GaleConfig.localGustStrength.get() * Breeze.level() : 1.0;
+        out[1] = (float) (GaleConfig.amplitude.get() * AMOUNT_SCALE * breezy);
         if (level == null) {
             out[0] = 0f;
             out[2] = 1f;
@@ -528,8 +600,13 @@ public final class WavingFeatures {
         }
         // 0.6.1: eased over TEMPO_EASE seconds. The lean is already smooth, but switching the option (or rejoining)
         // stepped the tempo, and with it the hanging lag (up to about 55 degrees between tempo 1 and 1.6): a lantern
-        // jumped. A held clock (dt 0) snaps, so frame-exact shots are unchanged.
-        tempo = dt > 0.0 ? tempo + (target - tempo) * (1.0 - Math.exp(-Math.min(dt, 0.25) / TEMPO_EASE)) : target;
+        // jumped. A held clock (the lib's override) snaps, so frame-exact shots are unchanged. 0.11.0: a paused game also
+        // has dt 0 and used to snap too, so lanterns jumped when the menu opened; it now holds.
+        if (dt > 0.0) {
+            tempo += (target - tempo) * (1.0 - Math.exp(-Math.min(dt, 0.25) / TEMPO_EASE));
+        } else if (!Double.isNaN(AtmosClock.overrideSeconds())) {
+            tempo = target;
+        }
         if (Math.abs(tempo - appliedTempo) > 1e-3) {
             appliedTempo = tempo;
             hangGains(tempo, HANG);
@@ -679,12 +756,15 @@ public final class WavingFeatures {
     // ---- Contact (0.3.0) ----
     private static final Object COLUMN_OWNER = new Object();
 
-    /** Per frame: the entities near the camera (bending), and the column field kept running for shelter. */
-    /** The client left a level (0.10.3): forget the entities chosen for bending. */
+    /** The client left a level (0.10.3): forget the entities chosen for bending, and (0.11.0) its explosions. */
     public static void forgetLevel() {
         EntityPush.clear();
+        Shockwaves.clear();
+        Puffs.clear();
+        Breeze.clear();
     }
 
+    /** Per frame: the entities near the camera (bending), and the column field kept running for shelter. */
     private static void stepContact() {
         com.solarbiscuit.atmosphera.gale.weather.BannerWind.newFrame();
         com.solarbiscuit.atmosphera.gale.weather.RopeWind.newFrame();
@@ -735,10 +815,13 @@ public final class WavingFeatures {
     /**
      * 0.10.8 (lib 0.12.0 setLodRefreshHz): how often NeoVoxy redraws swaying LODs while the camera stands still. The
      * lib's default for waving foliage is every frame, which forced every-frame LOD redraws for the whole family; the
-     * {@code lod_sway_refresh} option (0 = every frame) is applied when it changes.
+     * {@code lod_sway_refresh} option (0 = every frame) is applied when it changes. 0.11.0: while no LOD moves or shimmers
+     * ({@code lod_sway} off, or a sway amount of 0, which scales the sheen too) the rate is the lowest there is, 1 Hz:
+     * LODs were still redrawn 30 times a second. Not 0, which means every frame.
      */
     private static void applyLodRefresh() {
-        int hz = GaleConfig.lodSwayRefresh.get();
+        boolean still = !GaleConfig.lodSway.get() || GaleConfig.amplitude.get() <= 0.0;
+        int hz = still ? 1 : GaleConfig.lodSwayRefresh.get();
         if (hz != appliedLodRefresh) {
             appliedLodRefresh = hz;
             for (AtmosFeature feature : features) {
@@ -786,6 +869,22 @@ public final class WavingFeatures {
     private static final String WAVE_DECL = """
             #ifndef GALE_WAVE_DECL
             #define GALE_WAVE_DECL
+            // 0.11.0: the spatial frequencies (radians per block) are whole cycles per 4096 blocks, the wrap of
+            // atmos_worldPos; the plain 0.45, 0.83, 0.61, 0.7, 0.4 and 0.08 before made every phase jump once when the
+            // camera crossed a wrap. 293, 541, 398, 456, 261 and 52 cycles: within 0.3% of the old values.
+            const float GALE_K_WAVE = 0.44945637;
+            const float GALE_K_X2 = 0.82988361;
+            const float GALE_K_Z2 = 0.61052435;
+            const float GALE_K_Z3 = 0.69949524;
+            const float GALE_K_X3 = 0.40036899;
+            const float GALE_K_BAND = 0.07976700;
+            // 0.11.0: the sway and the sheen of one vertex share the gust value (8 hashes), and on leaves the along-wind
+            // wave too (the sheen's frequency is the leaves' own). Filled by gale_offsetRS; the sheen computes what is
+            // missing (pinned vertices, the fragment stage).
+            float gale_GustMemo = 0.0;
+            bool gale_GustKnown = false;
+            float gale_WaveMemo = 0.0;
+            bool gale_WaveKnown = false;
             // Travelling waves run along four fixed axes (+x, -x, +z, -z), weighted by how much the wind points along
             // each (the weights sum to 1). A wave along the wind vector itself shifts its phase by 0.45 |p| dTheta when
             // the wind turns; world positions are thousands of blocks, so every gust veer made foliage race at 20-250x
@@ -830,20 +929,37 @@ public final class WavingFeatures {
             }
             // The gust envelope: the patches, or the 0.1.x travelling sine (about 78 blocks) when they are off.
             float gale_gust(vec4 galeAxes, vec2 galeXZ, float galeCycle) {
-                return gale_Field.x > 0.5 ? gale_gustField(galeXZ) : gale_travel(galeAxes, galeXZ, galeCycle * 7.0, 0.08);
+                return gale_Field.x > 0.5 ? gale_gustField(galeXZ) : gale_travel(galeAxes, galeXZ, galeCycle * 7.0, GALE_K_BAND);
             }
             // How strongly the gust envelope shows, from the gust drive (0..1). Patches show in any breeze (30%) and
             // grow with gusts; the 0.1.x bands only show during gusts, as before.
             float gale_gustWeight(float galeDrive) {
                 return gale_Field.x > 0.5 ? 0.3 + 0.7 * galeDrive : galeDrive;
             }
+            // 0.11.0 local gusts: 0..1 (up to 1.5 with the strength slider) at a position relative to the camera (x, z).
+            // One test against the circle round all of them sends most of the world away. The sum is shared by the sway
+            // and the sheen of a vertex like the gust value.
+            float gale_PuffMemo = 0.0;
+            bool gale_PuffKnown = false;
+            float gale_puffOne(vec4 galeE, vec2 galeRel) {
+                vec2 galeD = galeRel - galeE.xy;
+                float galeQ = max(1.0 - dot(galeD, galeD) * galeE.z, 0.0);
+                return galeE.w * galeQ * galeQ * (3.0 - 2.0 * galeQ);
+            }
+            float gale_puff(vec2 galeRel) {
+                vec2 galeD = galeRel - gale_PuffBound.xy;
+                if (dot(galeD, galeD) >= gale_PuffBound.z) return 0.0;
+                return min(gale_puffOne(gale_Puff0, galeRel) + gale_puffOne(gale_Puff1, galeRel)
+                        + gale_puffOne(gale_Puff2, galeRel) + gale_puffOne(gale_Puff3, galeRel), 1.5);
+            }
             // Wind waves of light over canopies and fields: gale_offset's along-wind term (about 14 blocks) and its
             // gust envelope, the parts of the motion that read as light rolling over foliage. About -1..1.
             float gale_canopyWave(vec3 galeP) {
                 vec4 galeAxes = gale_axisWeights();
                 float galeCycle = gale_Wave.x * 0.0314159265;
-                float galeGust = gale_gust(galeAxes, galeP.xz, galeCycle);
-                float galeMain = gale_travel(galeAxes, galeP.xz, galeCycle * 110.0, 0.45);
+                float galeGust = gale_GustKnown ? gale_GustMemo : gale_gust(galeAxes, galeP.xz, galeCycle);
+                float galeMain = gale_WaveKnown ? gale_WaveMemo
+                        : gale_travel(galeAxes, galeP.xz, galeCycle * 110.0, GALE_K_WAVE);
                 float galeEnergy = min((0.3 + 1.1 * atmos_Wind.z) * gale_Wave.z, 1.5);
                 float galeWeight = gale_gustWeight(atmos_Wind.w);
                 if (gale_Field.x > 0.5) {
@@ -851,7 +967,9 @@ public final class WavingFeatures {
                     // between them (cat's paws), on top of the patch's own light.
                     galeMain *= 0.5 + galeWeight * (0.5 + 0.5 * galeGust);
                 }
-                return (0.6 * galeMain + 0.4 * galeGust * galeWeight) * galeEnergy * gale_Wave.y;
+                // 0.11.0: a local gust carries a bright front with it.
+                float galePuff = gale_PuffKnown ? gale_PuffMemo : gale_puff(galeP.xz - atmos_CameraPos.xz);
+                return (0.6 * galeMain + 0.4 * galeGust * galeWeight + 0.5 * galePuff) * galeEnergy * gale_Wave.y;
             }
             #endif
             """;
@@ -867,27 +985,43 @@ public final class WavingFeatures {
             // (gale_axisWeights, gale_travel and the gust field are in WAVE_DECL, declared before this.)
             // Offsets stay within 0.2 blocks (Xenon's section culling margin).
             vec3 gale_cap(vec3 galeOff) {
-                float galeLen = length(galeOff);
-                return galeLen > 0.2 ? galeOff * (0.2 / galeLen) : galeOff;
+                float galeLenSq = dot(galeOff, galeOff);
+                return galeLenSq > 0.04 ? galeOff * (0.2 * inversesqrt(galeLenSq)) : galeOff;
             }
             // galeR0 = (gain, lag) of the n1 and n2 terms, galeR1 = (gain, lag) of the n1+n2 term, strength, gust.
             // gale_offset passes the identity (1, 0, 1, 0), (1, 0, wind strength, gust): the 0.1.x motion exactly.
             // galeScale (0.3.0): shelter and chain lever, applied before the 0.2-block cap.
             vec3 gale_offsetRS(vec3 galeP, float galeN1, float galeN2, float galeAmp, float galeLean, float galeWindy,
                                vec4 galeR0, vec4 galeR1, float galeScale) {
+                // 0.11.0: nothing moves at a sway amount or scale of 0 (the slider at 0%, chains held still).
+                if (gale_Wave.y * galeScale <= 0.0) return vec3(0.0);
                 vec2 galeDir = atmos_Wind.xy;
                 vec4 galeAxes = gale_axisWeights();
                 float galeCycle = gale_Wave.x * 0.0314159265;
                 float galeAlt = clamp((galeP.y - gale_Wave.w) * 0.0104, 0.0, 0.6);
                 float galeEnergy = mix(0.6, (0.3 + 1.1 * galeR1.z) * gale_Wave.z * (1.0 + galeAlt), galeWindy);
                 float galeP1 = galeCycle * galeN1;
-                float galeP2 = galeCycle * galeN2 + galeP.x * 0.83 - galeP.z * 0.61 + galeP.y * 0.5;
-                float galeP3 = galeCycle * (galeN1 + galeN2) + galeP.z * 0.7 - galeP.x * 0.4 + 1.7;
-                float galeGust = 0.75 + 0.5 * gale_gustWeight(galeR1.w) * (0.5 + 0.5 * gale_gust(galeAxes, galeP.xz, galeCycle));
-                float galeMain = (0.65 * galeR0.x * gale_travel(galeAxes, galeP.xz, galeP1 - galeR0.y, 0.45)
+                float galeP2 = galeCycle * galeN2 + galeP.x * GALE_K_X2 - galeP.z * GALE_K_Z2 + galeP.y * 0.5;
+                float galeP3 = galeCycle * (galeN1 + galeN2) + galeP.z * GALE_K_Z3 - galeP.x * GALE_K_X3 + 1.7;
+                gale_GustMemo = gale_gust(galeAxes, galeP.xz, galeCycle);
+                gale_GustKnown = true;
+                float galeGust = 0.75 + 0.5 * gale_gustWeight(galeR1.w) * (0.5 + 0.5 * gale_GustMemo);
+                float galeWave = gale_travel(galeAxes, galeP.xz, galeP1 - galeR0.y, GALE_K_WAVE);
+                if (galeN1 == 110.0 && galeR0.y == 0.0) {
+                    gale_WaveMemo = galeWave;
+                    gale_WaveKnown = true;
+                }
+                float galeMain = (0.65 * galeR0.x * galeWave
                         + 0.35 * galeR0.z * sin(galeP2 - galeR0.w)) * galeGust + galeLean * galeR1.z;
+                // 0.11.0: inside a local gust everything sways harder and leans downwind (plants most, leaves a little,
+                // water plants hardly); the 0.2-block cap below still holds.
+                gale_PuffMemo = gale_puff(galeP.xz - atmos_CameraPos.xz);
+                gale_PuffKnown = true;
+                float galePuff = gale_PuffMemo * galeWindy;
+                galeEnergy *= 1.0 + 0.6 * galePuff;
+                galeMain += (0.6 + 2.7 * galeLean) * galePuff;
                 vec2 galeXZ = galeDir * galeMain + vec2(-galeDir.y, galeDir.x) * (0.3 * galeR1.x * sin(galeP3 - galeR1.y));
-                vec3 galeOff = vec3(galeXZ.x, 0.12 * galeR1.x * sin(galeP3 - galeR1.y + galeP1 - 0.45 * (galeP.x + galeP.z)), galeXZ.y) * (galeAmp * galeEnergy * gale_Wave.y * galeScale);
+                vec3 galeOff = vec3(galeXZ.x, 0.12 * galeR1.x * sin(galeP3 - galeR1.y + galeP1 - GALE_K_WAVE * (galeP.x + galeP.z)), galeXZ.y) * (galeAmp * galeEnergy * gale_Wave.y * galeScale);
                 return gale_cap(galeOff);
             }
             vec3 gale_offsetR(vec3 galeP, float galeN1, float galeN2, float galeAmp, float galeLean, float galeWindy,
@@ -945,7 +1079,11 @@ public final class WavingFeatures {
                 float galeFront = galeB.w - 32.0 * galeR;
                 vec3 galeD = galeRel - galeB.xyz;
                 if (abs(galeD.y) > galeR) return vec3(0.0);
-                float galeDist = length(galeD.xz);
+                // 0.11.0: the pulse is 0 outside front - 3 .. front + 0.5; test that before the square root.
+                float galeDistSq = dot(galeD.xz, galeD.xz);
+                float galeIn = max(galeFront - 3.0, 0.0);
+                if (galeDistSq >= (galeFront + 0.5) * (galeFront + 0.5) || galeDistSq < galeIn * galeIn) return vec3(0.0);
+                float galeDist = sqrt(galeDistSq);
                 float galePulse = smoothstep(galeFront - 3.0, galeFront - 0.5, galeDist)
                         * (1.0 - smoothstep(galeFront - 0.5, galeFront + 0.5, galeDist));
                 if (galePulse <= 0.0) return vec3(0.0);
@@ -976,6 +1114,9 @@ public final class WavingFeatures {
                 return gale_cap(galeOff);
             }
             vec3 gale_push(vec3 galeRel) {
+                // 0.11.0: entities are picked within 32 blocks of the camera and reach 2 blocks (2.5 up), so a plant more
+                // than 38 blocks away is never pushed.
+                if (dot(galeRel, galeRel) > 1444.0) return vec3(0.0);
                 vec3 galeSum = gale_pushOne(gale_Push0, galeRel) + gale_pushOne(gale_Push1, galeRel)
                         + gale_pushOne(gale_Push2, galeRel) + gale_pushOne(gale_Push3, galeRel);
                 if (gale_Contact.w > 4.5) {

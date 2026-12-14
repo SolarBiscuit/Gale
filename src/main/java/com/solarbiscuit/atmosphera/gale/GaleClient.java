@@ -1,9 +1,11 @@
 package com.solarbiscuit.atmosphera.gale;
 
+import com.solarbiscuit.atmosphera.gale.air.AirStreaks;
 import com.solarbiscuit.atmosphera.gale.flight.FlightClient;
 import com.solarbiscuit.atmosphera.gale.waving.WavingFeatures;
 import com.solarbiscuit.atmosphera.gale.waving.WavingLoader;
 import com.solarbiscuit.atmosphera.gale.waving.WavingTable;
+import com.solarbiscuit.atmosphera.gale.weather.ParticleDrift;
 import com.solarbiscuit.atmosphera.gale.wind.ClientOpenness;
 import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
 import com.solarbiscuit.atmosphera.lib.state.AtmosState;
@@ -12,7 +14,6 @@ import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 
@@ -36,6 +37,7 @@ final class GaleClient {
         server.wrapPercent(GaleServerConfig.STRENGTH, 0.0, 2.0, "flight.strength", "Elytra wind strength (server)",
                 "How strongly the wind acts on gliders in this world; 100% is the designed amount.");
         WavingFeatures.register();
+        AirStreaks.register();
         // The options only a client has; the server runs the wind with the defaults.
         GaleWind.INSTANCE.setTuning(new GaleWind.Tuning() {
             @Override
@@ -54,9 +56,12 @@ final class GaleClient {
             com.solarbiscuit.atmosphera.gale.weather.BannerWind.forgetLevel();
             com.solarbiscuit.atmosphera.gale.weather.RopeWind.forgetLevel();
             WavingFeatures.forgetLevel();
+            ClientOpenness.clear();
         });
-        modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(new WavingLoader()));
-        MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> ClientOpenness.clear());
+        modBus.addListener((RegisterClientReloadListenersEvent e) -> {
+            e.registerReloadListener(new WavingLoader());
+            e.registerReloadListener(new ParticleDrift());
+        });
         // LOW: after AtmospheraLib has stepped its world clock for this frame (it listens at NORMAL).
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, false, TickEvent.RenderTickEvent.class, e -> {
             if (e.phase == TickEvent.Phase.START) {

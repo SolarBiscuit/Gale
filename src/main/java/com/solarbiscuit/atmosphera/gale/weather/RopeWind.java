@@ -55,7 +55,7 @@ public final class RopeWind {
 
     /** Called by the Connectible Chains mixin with the pose translated to the span's start. */
     public static void swing(PoseStack pose, Object data) {
-        if (broken || !GaleConfig.connectibleChains.get() || data == null) {
+        if (broken || data == null || !GaleConfig.connectibleChains.get() || !GaleConfig.moduleOn()) {
             return;
         }
         float amount = GaleConfig.chainSway.get().floatValue();

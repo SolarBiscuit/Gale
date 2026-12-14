@@ -47,7 +47,7 @@ public final class FlightClient {
         }
         // Fairness: only when the server announced it (singleplayer's own server does, with mode AUTO), and when
         // this player did not decline it. A server without Gale never announces, so nothing changes there.
-        if (ServerSettings.get("gale", "flight", 0f) <= 0.5f || !GaleConfig.elytra.get()) {
+        if (ServerSettings.get("gale", "flight", 0f) <= 0.5f || !GaleConfig.elytra.get() || !GaleConfig.moduleOn()) {
             return;
         }
         double strength = ServerSettings.get("gale", "flight_strength", 1f);

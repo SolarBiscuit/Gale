@@ -33,8 +33,14 @@ public final class WavingTable {
      */
     static final byte CHAIN_FLAG = (byte) 0x80;
     static final byte CHAIN_HANGING = (byte) (HANGING | CHAIN_FLAG);
+    /**
+     * 0.11.0: a heavy plant (big dripleaf), from the {@code heavy} JSON key, only together with PLANTS: it sways very
+     * little and slowly, and only on a tall stem ({@code WavingFeatures.heavyHeight}).
+     */
+    static final byte HEAVY_FLAG = 0x40;
+    static final byte HEAVY_PLANTS = (byte) (PLANTS | HEAVY_FLAG);
     /** The class part of a stored entry. */
-    static final int KIND_MASK = 0x7F;
+    static final int KIND_MASK = 0x3F;
 
     /** Waving states found at the last classification (reload, tags or blacklist), with their classes and chain flags. */
     record Classification(BlockState[] states, byte[] kinds, int[] counts, int files) {
@@ -155,7 +161,12 @@ public final class WavingTable {
         return (entry(state) & (CHAIN_FLAG & 0xFF)) != 0;
     }
 
-    /** The stored entry (class and chain flag) behind {@link #kind} and {@link #isChain}; same cost as before the flag. */
+    /** 0.11.0: whether the state is a heavy plant (big dripleaf). */
+    static boolean isHeavy(BlockState state) {
+        return (entry(state) & HEAVY_FLAG) != 0;
+    }
+
+    /** The stored entry (class and flags) behind {@link #kind} and {@link #isChain}; same cost as before the flag. */
     private static int entry(BlockState state) {
         WavingTable table = current;
         if (state.canOcclude() && !table.occludingEntries) {

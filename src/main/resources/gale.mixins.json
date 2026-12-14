@@ -9,8 +9,11 @@
     "BlockStateBaseMixin",
     "LevelRendererRainMixin",
     "ClientPacketListenerMixin",
+    "LightTextureAccessor",
     "BannerRendererMixin",
-    "ConnectibleChainsMixin"
+    "ConnectibleChainsMixin",
+    "ParticleMixin",
+    "ParticleEngineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

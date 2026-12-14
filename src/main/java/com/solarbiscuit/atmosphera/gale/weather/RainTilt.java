@@ -42,7 +42,7 @@ public final class RainTilt {
      * @param openness biome openness at the camera (about 0.35 caves to 1.4 peaks)
      */
     public static void step(float dirX, float dirZ, double lean, double gust, double openness) {
-        double amount = GaleConfig.rainTiltOn.get() ? GaleConfig.rainTilt.get() : 0.0;
+        double amount = GaleConfig.rainTiltOn.get() && GaleConfig.moduleOn() ? GaleConfig.rainTilt.get() : 0.0;
         double drive = Math.max(0.0, lean) + GUST_SHARE * Math.max(0.0, gust);
         double slope = amount * SLOPE_PER_WIND * drive * Math.max(0.0, openness);
         double rain = Math.min(slope, MAX_RAIN_SLOPE * Math.max(1.0, amount));

@@ -45,6 +45,12 @@ public final class Shockwaves {
         START[i] = System.nanoTime();
     }
 
+    /** The client left a level (0.11.0): its explosions do not carry over into the next one. */
+    static void clear() {
+        java.util.Arrays.fill(START, 0L);
+        count = 0;
+    }
+
     /** Render thread, once per frame: packs the live waves into the first {@code count} slots. */
     static void step(boolean enabled, Vec3 camera) {
         count = 0;

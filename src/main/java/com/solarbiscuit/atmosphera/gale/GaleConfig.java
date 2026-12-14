@@ -1,5 +1,6 @@
 package com.solarbiscuit.atmosphera.gale;
 
+import com.solarbiscuit.atmosphera.lib.feature.AtmosModules;
 import com.solarbiscuit.atmosphera.lib.options.AtmosConfig;
 import com.solarbiscuit.atmosphera.lib.options.AtmosOption;
 import com.solarbiscuit.atmosphera.lib.options.ChangeTier;
@@ -45,7 +46,27 @@ public final class GaleConfig {
     /** 0.10.0: TOML only; lets the player decline the elytra wind the server announced. */
     public static AtmosOption<Boolean> elytra;
 
+    /** 0.11.0 "Visible wind", the {@code [air]} section. */
+    public static AtmosOption<Boolean> streaks;
+    public static AtmosOption<Double> streakAmount;
+    public static AtmosOption<Boolean> speedStreaks;
+    public static AtmosOption<Boolean> spindrift;
+    public static AtmosOption<Double> spindriftAmount;
+    public static AtmosOption<Boolean> localGusts;
+    public static AtmosOption<Double> localGustStrength;
+    public static AtmosOption<Boolean> particleDrift;
+    public static AtmosOption<Double> particleDriftStrength;
+
     private GaleConfig() {
+    }
+
+    /**
+     * 0.11.0: false while the whole mod is switched off on Atmosphera's Home page (lib 0.15.0). The library then turns
+     * off every registered feature by itself; what Gale does outside them (banners, ropes, rain tilt, elytra, particles)
+     * asks here. The wind itself goes on: Stratos, the water and the clouds use it.
+     */
+    public static boolean moduleOn() {
+        return AtmosModules.enabled(Gale.MOD_ID);
     }
 
     static void register() {
@@ -124,6 +145,32 @@ public final class GaleConfig {
                         + "blocks too). Entries: a block id, id[property=value,...], namespace:* or #namespace:tag. "
                         + "Example: [\"croptopia:*\", \"minecraft:grass\", \"minecraft:tall_grass[half=upper]\", "
                         + "\"#minecraft:flowers\"].");
+
+        // 0.11.0 "Visible wind".
+        config.section("air", "Visible wind", "Visible wind: streaks in the air, local gusts, blowing snow and sand, drifting "
+                + "particles.");
+        streaks = config.toggle("streaks", true, ChangeTier.LIVE, "Wind streaks",
+                "Thin, faint lines of wind cross open land in breezy weather and storms. Off under a shader pack and with "
+                        + "Fabulous graphics.");
+        streakAmount = config.percent("streak_amount", 1.0, 0.25, 2.0, ChangeTier.LIVE, "Wind streak amount",
+                "How many wind streaks there are.");
+        speedStreaks = config.toggle("speed_streaks", true, ChangeTier.LIVE, "Streaks at speed",
+                "Lines of air rush past you while you glide or move fast through the air (not in creative or spectator "
+                        + "flight). Fades with vanilla's \"Distortion Effects\" setting.");
+        localGusts = config.toggle("local_gusts", true, ChangeTier.LIVE, "Local gusts",
+                "In breezy weather small gusts run over the land: grass and leaves a few blocks across sway harder and "
+                        + "lean as one passes, and all foliage moves a little more.");
+        localGustStrength = config.percent("local_gust_strength", 1.0, 0.0, 1.5, ChangeTier.LIVE, "Local gust strength",
+                "How hard a local gust hits the foliage.");
+        spindrift = config.toggle("spindrift", true, ChangeTier.LIVE, "Blowing snow and sand",
+                "Strong wind lifts snow and sand off the ground in low wisps, most of all on crests. Off under a shader pack "
+                        + "and with Fabulous graphics; Stratos's sandstorms replace the sand.");
+        spindriftAmount = config.percent("spindrift_amount", 1.0, 0.25, 2.0, ChangeTier.LIVE, "Blowing snow and sand amount",
+                "How many wisps there are.");
+        particleDrift = config.toggle("particle_drift", true, ChangeTier.LIVE, "Particles drift",
+                "Smoke, petals and other light particles drift on the wind under open sky. Smoke indoors stays put.");
+        particleDriftStrength = config.percent("particle_drift_strength", 1.0, 0.0, 2.0, ChangeTier.LIVE,
+                "Particle drift strength", "How fast the wind carries particles.");
 
         config.section("weather", "Rain tilt","Weather: rain and snow follow the wind (works with shader packs too).");
         rainTiltOn = config.toggle("rain_tilt_enabled", true, ChangeTier.LIVE, "Rain follows the wind",

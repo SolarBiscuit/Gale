@@ -1,0 +1,14 @@
+{
+    "_comment": "How much of the wind each particle takes under open sky (1 = all of it, 0 = none). Resource packs and mods can add assets/<namespace>/wind/particles.json; later packs win.",
+    "minecraft:smoke": 1.0,
+    "minecraft:large_smoke": 0.9,
+    "minecraft:campfire_cosy_smoke": 0.7,
+    "minecraft:campfire_signal_smoke": 0.7,
+    "minecraft:cloud": 0.6,
+    "minecraft:poof": 0.5,
+    "minecraft:cherry_leaves": 0.6,
+    "minecraft:spore_blossom_air": 0.5,
+    "minecraft:falling_spore_blossom": 0.4,
+    "minecraft:snowflake": 0.8,
+    "minecraft:mycelium": 0.4
+}
