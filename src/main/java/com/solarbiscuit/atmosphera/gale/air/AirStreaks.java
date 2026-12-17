@@ -287,9 +287,11 @@ public final class AirStreaks {
             AirItems.pack(ITEMS, camera);
             GL20C.glUniform4fv(PROGRAM.u(1), ITEMS);
             // Blocks per pixel one block away, the aspect ratio, and this pass's own depth terms: atmos_Proj comes from the
-            // terrain renderer's hook and is 0 where that has not run.
+            // terrain renderer's hook and is 0 where that has not run. 0.11.3: the untilted terms, so a hit's camera tilt
+            // does not throw the soft edge off.
             GL20C.glUniform4f(PROGRAM.u(2), 2f / (Math.abs(ctx.projection().m11()) * scene.height()),
-                    (float) scene.width() / scene.height(), ctx.projection().m22(), ctx.projection().m32());
+                    (float) scene.width() / scene.height(), FrameUniforms.depthM22(ctx.projection()),
+                    FrameUniforms.depthM32(ctx.projection()));
             GL20C.glUniform1i(PROGRAM.u(3), 12);
             colors();
             GL20C.glUniform4fv(PROGRAM.u(4), COLORS);
