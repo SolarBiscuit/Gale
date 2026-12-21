@@ -365,10 +365,11 @@ public final class WavingFeatures {
         if (local >= -2 && local <= 17) {
             return WavingTable.isHeavy(MeshHooks.blockAt(level, pos.getX(), pos.getY() + dy, pos.getZ()));
         }
-        // Three blocks away across a section border is outside the mesher's slice (2 blocks): ask the level itself. Only
-        // the lowest and highest block of a section get here, and only for dripleaf.
-        ClientLevel world = Minecraft.getInstance().level;
-        return world != null && WavingTable.isHeavy(world.getBlockState(pos.offset(0, dy, 0)));
+        // Three blocks away across a section border is outside the mesher's slice (2 blocks). 0.11.4 (deep-dive
+        // GALE-001): counted as not heavy. Until 0.11.3 this asked the live ClientLevel from a mesh worker, which can
+        // read a chunk while the main thread unloads it. Only the lowest and highest block of a section get here, and
+        // only for a dripleaf whose column crosses the border: it may stay still where it used to sway.
+        return false;
     }
 
     private static WaveHook anchoredHook(byte kind, int classValue) {

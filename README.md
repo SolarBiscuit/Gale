@@ -83,7 +83,7 @@ Bridges for Falling Leaves Forged and Atmospherics are small changes in those mo
 
 - Minecraft **1.20.1** with Forge **47.x**
 - Java **17** or newer
-- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.15.0** or newer (current builds: Gale 0.11.0, AtmospheraLib 0.15.0)
+- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.17.6** or newer (current builds: Gale 0.11.4, AtmospheraLib 0.17.9)
 - An Embeddium-based terrain renderer (developed and tested with Xenon 0.3.31)
 
 ## Installation

@@ -35,6 +35,14 @@ public final class FlightWind {
         return MAX_WIND * strength * heightProfile(heightAboveGround);
     }
 
+    /** The largest {@code flight_strength} (200 %). */
+    public static final double MAX_STRENGTH = 2.0;
+
+    /** 0.11.4: a server's {@code flight_strength} made safe: 0 when not finite, else clamped to 0..{@link #MAX_STRENGTH}. */
+    public static double clampStrength(double strength) {
+        return Double.isFinite(strength) ? Math.max(0.0, Math.min(MAX_STRENGTH, strength)) : 0.0;
+    }
+
     /**
      * The velocity change for one tick.
      *
@@ -46,6 +54,12 @@ public final class FlightWind {
      * @param out      receives dv: {@code out[0]} to add to the x velocity, {@code out[1]} to the z velocity
      */
     public static void nudge(double vx, double vz, double wx, double wz, double strength, double[] out) {
+        strength = clampStrength(strength); // 0.11.4 (GALE-002)
+        if (strength <= 0.0 || !Double.isFinite(vx) || !Double.isFinite(vz) || !Double.isFinite(wx) || !Double.isFinite(wz)) {
+            out[0] = 0.0;
+            out[1] = 0.0;
+            return;
+        }
         double k = 0.01 * strength;
         double dx = k * wx;
         double dz = k * wz;

@@ -50,7 +50,9 @@ public final class FlightClient {
         if (ServerSettings.get("gale", "flight", 0f) <= 0.5f || !GaleConfig.elytra.get() || !GaleConfig.moduleOn()) {
             return;
         }
-        double strength = ServerSettings.get("gale", "flight_strength", 1f);
+        // 0.11.4 (deep-dive GALE-002): the server's number is checked here, not trusted: NaN or an infinity turns the
+        // nudge off, and the documented range 0..2 is enforced.
+        double strength = FlightWind.clampStrength(ServerSettings.get("gale", "flight_strength", 1f));
         if (strength <= 0.0) {
             return;
         }
