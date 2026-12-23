@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/logo/gale-banner.png" alt="Gale: wind and waving foliage for Minecraft Forge 1.20.1" width="100%">
+  <img src="docs/img/showcase/banner.png" alt="Gale: wind and waving foliage for Minecraft Forge 1.20.1" width="100%">
 </p>
 
 # Gale
 
 Gale is the wind mod of the [Atmosphera](https://github.com/SolarBiscuit/Atmosphera) suite for Minecraft 1.20.1 on Forge. Leaves, plants, hanging blocks and water plants sway with one shared, weather-driven wind, **without a shaderpack**: the motion is computed in the terrain shaders the game already runs, with nothing added to the frame's geometry.
 
-> **Optional on both sides.** Gale is never required on a server and never blocks joining one. Installed on a server (0.9.0+), it runs the same wind there for the elytra wind and Stratos's sandstorms. It needs [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib), and it steps aside when a shaderpack replaces the terrain shaders.
+> **Client and server, optional on both.** Gale is never required on a server and never blocks joining one. Installed on a server (0.9.0+), it runs the same wind there for the elytra wind and Stratos's sandstorms. It needs [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib), and it steps aside when a shaderpack replaces the terrain shaders.
 >
 > **On a server:**
 > - The wind uses the default `wind.terrain` and `wind.storm_strength` on the server (also the integrated server of a singleplayer world, since 0.10.3); those two options shape only what each player sees.
@@ -14,8 +14,6 @@ Gale is the wind mod of the [Atmosphera](https://github.com/SolarBiscuit/Atmosph
 > - The elytra wind is applied by each player's client; the server only announces whether it is allowed (`flight.mode`). It is a feel effect, not an enforced rule.
 
 ## Features
-
-This is the feature set Gale will have when its [roadmap](#roadmap) is complete. Items marked † are open design questions: each ends in a written go/no-go and ships only if it passes.
 
 ### Wind
 
@@ -28,13 +26,13 @@ This is the feature set Gale will have when its [roadmap](#roadmap) is complete.
 - **Leaves, plants and water plants** each get their own sway class, anchored at the base so a block never leaves its root.
 - **Leaf flutter.** Leaves near the camera flicker slightly in the light, as if turning in the wind, kept below 10 Hz so it never reads as flicker.
 - **Distant foliage.** LODs get the same offset in the transition band, a fade by pixel footprint, and a canopy shimmer beyond it.
-- **Entity bending.** Grass and flowers bend away from nearby moving entities with a smooth radial falloff, and can spring back over time.
+- **Entity bending.** Grass and flowers bend away from nearby moving entities with a smooth radial falloff.
 - **Shelter.** Plants under canopies and roofs, or deep in valleys, sway less, using the world's own column data.
 
 ### Hanging blocks
 
 - **Swing like real objects.** Lanterns, chains, vines, weeping and cave vines, and hanging roots respond to the wind as driven, damped oscillators: they lag a gust, overshoot and settle, and their quick flutter fades while the slow swing grows.
-- **Chain lever arm†.** Long chains and vines swing more the further they hang from their anchor, with a depth rule that is identical on both sides of a chunk-section boundary.
+- **Chain lever arm.** Long chains and vines swing more the further they hang from their anchor, with a depth rule that is identical on both sides of a chunk-section boundary.
 
 ### Visible wind
 
@@ -57,7 +55,7 @@ Gale adds almost nothing to a frame. Its budgets are the suite's: **0.6 ms of GP
   <img src="docs/img/gale-cost.png" alt="Measured cost of Gale against the suite budgets" width="90%">
 </p>
 
-The figures below are the project's own measurements, taken with the in-repo scenes and tools on the RatPack 2.9 test client, an RX 7900 XTX, at 2560x1440 uncapped, with a 64 x 64 field of grass, vines and two-layer oak canopy. **Only AMD hardware has been tested.** Anything that may behave differently on NVIDIA or Intel is unverified.
+The figures below are the project's own measurements, taken with the in-repo scenes and tools on the RatPack 2.9 test client, an RX 7900 XTX, at 2560x1440 uncapped, with a 64 x 64 field of grass, vines and two-layer oak canopy. **They are AMD figures;** Gale has also been run on an NVIDIA RTX 2080 Ti (Linux), and Intel is untested.
 
 | Metric | Result |
 |---|---|
@@ -67,30 +65,16 @@ The figures below are the project's own measurements, taken with the in-repo sce
 | **CPU**, terrain pass, render thread | 0.146 → 0.145 ms (no change) |
 | **CPU**, chunk meshing | Gale's own share 1.5 % → **0.2 %** (0.1.8 → 0.1.9); all Atmosphera hooks together 1.8 %, against the 5 % budget |
 
-## Roadmap
+## Settings
 
-| Release | Theme | Content |
-|---|---|---|
-| 0.1.x | Foundation | Weather-driven wind, sway for leaves, plants and hanging blocks, LOD canopy, cheaper meshing |
-| 0.2.x | Response (last: 0.2.1) | Hanging blocks as oscillators, leaf flutter, wind axes from AtmospheraLib |
-| 0.3.0 | Contact | Entity bending, shelter from the column field, chain lever arm† |
-| 0.4.0 | Weather | Rain streaks that lean with the wind |
-| 0.11.0 | Visible wind | Wind streaks, local gusts, blowing snow and sand, drifting particles |
-
-Bridges for Falling Leaves Forged and Atmospherics are small changes in those mods and are tracked outside this repository. Dates are not promised. Each feature release is a minor version (0.X.0). Version 1.0.0 is only used when the project is declared complete.
+Options are in Video Settings (a page per mod, and Atmosphera Home for all of them: whole mods on or off, presets, profiles), and in `config/Atmosphera/`. Settings are grouped in dropdowns (closed by default, and remembered). Without Xenon or Embeddium, the library's own settings screen (the "Atmosphera..." button in Video Settings, or Config in the Mods list) shows the same groups.
 
 ## Requirements
 
 - Minecraft **1.20.1** with Forge **47.x**
 - Java **17** or newer
-- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.17.6** or newer (current builds: Gale 0.11.5, AtmospheraLib 0.17.9)
+- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.17.10** or newer (current builds: Gale 0.11.7, AtmospheraLib 0.19.0)
 - An Embeddium-based terrain renderer (developed and tested with Xenon 0.3.31)
-
-## Installation
-
-1. Install AtmospheraLib and an Embeddium-based terrain renderer.
-2. Place `gale-<version>-mc1.20.1-forge.jar` in `mods`.
-3. Options are in Video Settings (a page per mod, and Atmosphera Home for all of them: whole mods on or off, presets, profiles), and in `config/Atmosphera/` (before AtmospheraLib 0.6.7: `config/SolConfig/atmosphera/`, moved across automatically). Settings are grouped in dropdowns (closed by default, and remembered). Without Xenon or Embeddium, the library's own settings screen (the "Atmosphera..." button in Video Settings, or Config in the Mods list) shows the same groups.
 
 ## Building
 
@@ -98,9 +82,9 @@ Bridges for Falling Leaves Forged and Atmospherics are small changes in those mo
 ./gradlew :Gale:build
 ```
 
-Gale builds from the Atmosphera Gradle multi-project: the four repositories checked out side by side under one root that holds `settings.gradle`, `gradle.properties` and the wrapper. It needs a JDK 17 and writes `Gale/build/libs/gale-<version>-mc1.20.1-forge.jar`.
+Gale builds from the Atmosphera Gradle multi-project: the six repositories checked out side by side under one root that holds `settings.gradle`, `gradle.properties` and the wrapper. It needs a JDK 17 and writes `Gale/build/libs/gale-<version>-mc1.20.1-forge.jar`.
 
-## Licence and attribution
+## License and attribution
 
 - Gale is licensed under the **GNU General Public License v3.0 only** ([`LICENSE`](LICENSE)). Copyright (C) 2026 SolarBiscuit.
 - Additional terms under GPL-3.0 section 7 are in [`NOTICE`](NOTICE). Every copy or substantial portion that you distribute, original or modified, must keep that notice and credit "SolarBiscuit" with a link to <https://github.com/SolarBiscuit/Gale>. A modified version must be clearly marked as modified, and must not be presented as the original work or under its name and author without that marking.
