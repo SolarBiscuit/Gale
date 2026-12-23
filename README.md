@@ -27,12 +27,18 @@ Gale is the wind mod of the [Atmosphera](https://github.com/SolarBiscuit/Atmosph
 - **Leaf flutter.** Leaves near the camera flicker slightly in the light, as if turning in the wind, kept below 10 Hz so it never reads as flicker.
 - **Distant foliage.** LODs get the same offset in the transition band, a fade by pixel footprint, and a canopy shimmer beyond it.
 - **Entity bending.** Grass and flowers bend away from nearby moving entities with a smooth radial falloff.
+- **Explosion shockwaves.** An explosion sends a wave through the grass and leaves around it.
 - **Shelter.** Plants under canopies and roofs, or deep in valleys, sway less, using the world's own column data.
 
 ### Hanging blocks
 
 - **Swing like real objects.** Lanterns, chains, vines, weeping and cave vines, and hanging roots respond to the wind as driven, damped oscillators: they lag a gust, overshoot and settle, and their quick flutter fades while the slow swing grows.
 - **Chain lever arm.** Long chains and vines swing more the further they hang from their anchor, with a depth rule that is identical on both sides of a chunk-section boundary.
+
+### Banners, ropes and chains
+
+- **Banners** lean and flap with the wind, and hang calmer in shelter.
+- **Connectible Chains** strung between fences swing with everything hung on them, and so do hanging Supplementaries ropes.
 
 ### Visible wind
 
