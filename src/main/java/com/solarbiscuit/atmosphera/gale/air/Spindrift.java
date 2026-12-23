@@ -3,9 +3,11 @@ package com.solarbiscuit.atmosphera.gale.air;
 import com.solarbiscuit.atmosphera.gale.GaleConfig;
 import com.solarbiscuit.atmosphera.gale.wind.Breeze;
 import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
-import com.solarbiscuit.atmosphera.lib.feature.AtmosModules;
+import com.solarbiscuit.atmosphera.lib.client.AtmosClient;
 import com.solarbiscuit.atmosphera.lib.util.AtmosMath;
 import com.solarbiscuit.atmosphera.lib.wind.WindVector;
+import com.solarbiscuit.atmosphera.lib.world.SandRule;
+import com.solarbiscuit.atmosphera.lib.world.SandSignal;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
@@ -14,7 +16,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fml.ModList;
 
 import java.util.SplittableRandom;
 
@@ -29,7 +30,6 @@ final class Spindrift {
     private static final double RANGE = 22.0;
     private static final SplittableRandom RANDOM = new SplittableRandom();
     private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
-    private static Boolean stratos;
     private static double due;
 
     private Spindrift() {
@@ -79,7 +79,9 @@ final class Spindrift {
         if (top.is(BlockTags.SNOW)) {
             kind = AirItems.SNOW;
         } else if (top.is(BlockTags.SAND)) {
-            if (raining && stratosStorm()) {
+            // 0.11.6: only where Stratos blows sand of its own right now. It was "Stratos is there and it rains", which
+            // also stilled the wisps on a snowy beach, in a dust storm and with Stratos's sandstorms switched off.
+            if (raining && SandSignal.live(AtmosClient.frame()) && SandRule.sandAt(level, POS).isSand()) {
                 return;
             }
             kind = top.is(Blocks.RED_SAND) ? AirItems.RED_SAND : AirItems.SAND;
@@ -103,13 +105,5 @@ final class Spindrift {
         double length = 1.6 + 2.2 * RANDOM.nextDouble() + 1.5 * blow;
         AirItems.add(kind, x, y + 0.12 + 0.35 * RANDOM.nextDouble(), z, dirX * speed, climb / life, dirZ * speed,
                 dirX * length, climb / Math.max(run, 1.0) * length, dirZ * length, life, 0.4 + 0.6 * blow);
-    }
-
-    /** Whether Stratos draws its own sandstorm (it blows in dry sandy land whenever it "rains"). */
-    private static boolean stratosStorm() {
-        if (stratos == null) {
-            stratos = ModList.get().isLoaded("stratos");
-        }
-        return stratos && AtmosModules.enabled("stratos");
     }
 }

@@ -11,14 +11,18 @@ import com.solarbiscuit.atmosphera.gale.GaleConfig;
  * upwind and still end on the right block. The texture scrolls along the quad, so the drops fall along the slant.
  * <p>
  * The slope follows Gale's lean and gust oscillators (smooth, so gusts swing the rain instead of snapping it) and the
- * biome openness at the camera. Snow falls slower than rain and drifts further: twice the slope.
+ * biome openness at the camera. 0.11.6: rain leans at most 15 degrees, as Stratos's rain does; snow falls slower and
+ * drifts further, and keeps the slope it had.
  */
 public final class RainTilt {
     /** Slope (horizontal blocks per block of fall) per unit of wind drive, at 100%. */
     private static final double SLOPE_PER_WIND = 0.45;
+    /** 0.11.6: rain's share of that slope (it was all of it), so that a full storm's lean ends at the limit below. */
+    private static final double RAIN_SHARE = 0.38;
     /** Gusts add this share of their drive on top of the steady lean. */
     private static final double GUST_SHARE = 0.4;
-    private static final double MAX_RAIN_SLOPE = 0.7;
+    /** 0.11.6: 15 degrees off vertical (its tangent; was 35 degrees), whatever the wind and the option. */
+    private static final double MAX_RAIN_SLOPE = 0.268;
     private static final double MAX_SNOW_SLOPE = 1.0;
 
     /** This frame's slopes, as x and z offsets per block of height (pointing upwind). */
@@ -45,7 +49,7 @@ public final class RainTilt {
         double amount = GaleConfig.rainTiltOn.get() && GaleConfig.moduleOn() ? GaleConfig.rainTilt.get() : 0.0;
         double drive = Math.max(0.0, lean) + GUST_SHARE * Math.max(0.0, gust);
         double slope = amount * SLOPE_PER_WIND * drive * Math.max(0.0, openness);
-        double rain = Math.min(slope, MAX_RAIN_SLOPE * Math.max(1.0, amount));
+        double rain = Math.min(RAIN_SHARE * slope, MAX_RAIN_SLOPE);
         double snow = Math.min(2.0 * slope, MAX_SNOW_SLOPE * Math.max(1.0, amount));
         // Upwind: the streak's top is where the drop came from.
         rainX = -dirX * rain;

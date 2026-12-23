@@ -20,8 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Each argument is returned unchanged except the vertex x and z. Every hook but HEAD is optional ({@code require = 0}),
  * so a mod that rewrites the pass only loses the tilt. Xenon (fancy-graphics redirect), Oculus and Hybrid Aquatic
  * (its own rain in trenches, which stays upright) touch other parts of the method.
+ *
+ * <p>0.11.7: applied before other mods' hooks (priority 900), and the hooks with {@code double} arguments stand first. Mixin
+ * 0.8.5 keeps one list of temporary slots for a method and takes a two-slot value's second slot without checking that it
+ * is free ({@code Target.allocateArgMapLocal}). After another mod's one-slot hook, x landed on a value Visus still needed,
+ * and the game stopped at start with a VerifyError. First in line, the three pairs get slots of their own.
  */
-@Mixin(LevelRenderer.class)
+@Mixin(value = LevelRenderer.class, priority = 900)
 public abstract class LevelRendererRainMixin {
     private static final String RENDER = "renderSnowAndRain";
     private static final String SET_III = "Lnet/minecraft/core/BlockPos$MutableBlockPos;set(III)Lnet/minecraft/core/BlockPos$MutableBlockPos;";
@@ -31,6 +36,16 @@ public abstract class LevelRendererRainMixin {
     private void gale$rainBegin(LightTexture lightTexture, float partialTick, double camX, double camY, double camZ,
                                 CallbackInfo ci) {
         RainTilt.begin(camY);
+    }
+
+    @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = VERTEX), index = 0, require = 0)
+    private double gale$tiltX(double x, double y, double z) {
+        return x + RainTilt.dx(y);
+    }
+
+    @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = VERTEX), index = 2, require = 0)
+    private double gale$tiltZ(double x, double y, double z) {
+        return z + RainTilt.dz(y);
     }
 
     @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = SET_III, ordinal = 0), index = 1, require = 0)
@@ -49,15 +64,5 @@ public abstract class LevelRendererRainMixin {
     private int gale$snowColumn(int y) {
         RainTilt.precipitation(false);
         return y;
-    }
-
-    @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = VERTEX), index = 0, require = 0)
-    private double gale$tiltX(double x, double y, double z) {
-        return x + RainTilt.dx(y);
-    }
-
-    @ModifyArg(method = RENDER, at = @At(value = "INVOKE", target = VERTEX), index = 2, require = 0)
-    private double gale$tiltZ(double x, double y, double z) {
-        return z + RainTilt.dz(y);
     }
 }

@@ -20,6 +20,9 @@ import net.minecraft.world.level.block.state.properties.RotationSegment;
  * <p>
  * Geometry ({@code BannerRenderer.render}): the pose is yawed by {@code yaw}, then scaled (2/3, -2/3, -2/3); a positive
  * {@code flag.xRot} moves the flag's free end towards {@code R_y(yaw) (0, 0, -1) = (-sin yaw, 0, -cos yaw)}.
+ * <p>
+ * Public API (0.11.5): {@link #flagAngle(Level, BlockPos, float, float, float)}, for banners of other mods that are not a
+ * {@link BannerBlockEntity} and have their own renderer. Its signature stays; the rest of this class is Gale's own.
  */
 public final class BannerWind {
     /** Flutter: 260 cycles per 200 s of sway time (whole cycles per wrap), about 0.4 Hz at the default speed. */
@@ -79,10 +82,6 @@ public final class BannerWind {
 
     /** The flag angle for this banner this frame, or {@code vanilla} when the option is off or there is no level. */
     public static float flagAngle(BannerBlockEntity banner, float partialTick, float vanilla) {
-        Level level = banner.getLevel();
-        if (level == null || !GaleConfig.banners.get() || !GaleConfig.moduleOn()) {
-            return vanilla;
-        }
         BlockState state = banner.getBlockState();
         float yawDeg;
         if (state.getBlock() instanceof BannerBlock) {
@@ -92,7 +91,31 @@ public final class BannerWind {
         } else {
             return vanilla;
         }
-        BlockPos pos = banner.getBlockPos();
+        return flagAngle(banner.getLevel(), banner.getBlockPos(), yawDeg, partialTick, vanilla);
+    }
+
+    /**
+     * Public API (0.11.5): the flag angle this frame for any banner drawn like vanilla's, whatever its block entity. Call
+     * it once per banner per frame from its renderer and put the result in the flag part's {@code xRot}.
+     * <p>
+     * Render thread only. Allocates nothing per frame: the wind is sampled at most 20 times a second per position
+     * ({@link WindSamples}), so two banners must not share a {@code pos}. The flag must hang as vanilla's does: after the
+     * yaw the pose is scaled by (+, -, -), so a positive angle moves the free end to the banner's back.
+     *
+     * @param level       the client level the banner stands in; {@code null} (an item, a GUI) returns {@code vanilla}
+     * @param pos         the block position of the banner; not kept
+     * @param yawDeg      the yaw of the renderer's pose in degrees, exactly what it passes to
+     *                    {@code Axis.YP.rotationDegrees}. Vanilla: {@code -RotationSegment.convertToDegrees(rotation)}
+     *                    standing, {@code -facing.toYRot()} on a wall. A renderer that turns its wall banners by another 180 degrees
+     *                    must include them. Nothing else depends on standing or wall, so there is no flag for it
+     * @param partialTick the renderer's partial tick
+     * @param vanilla     the angle to keep, in radians, when banner wind or all of Gale is switched off
+     * @return the angle in radians for the flag's {@code xRot}
+     */
+    public static float flagAngle(Level level, BlockPos pos, float yawDeg, float partialTick, float vanilla) {
+        if (level == null || !GaleConfig.banners.get() || !GaleConfig.moduleOn()) {
+            return vanilla;
+        }
         WindSamples.Sample s = SAMPLES.get(level, pos.asLong(), pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5,
                 partialTick);
         float amount = (float) Math.min(2.0, GaleConfig.amplitude.get());
