@@ -1,6 +1,6 @@
 {
-    "_comment": "Atmospheric (6.1.1). Its leaves, saplings, flowers, aloe, agave and yucca flowers are already found by class and tag. Passion vines climb walls like vanilla vines and hang from their top; currants and yucca branches hang under leaves; leaf piles lie on the ground and on walls and move like leaves.",
-    "leaves": [
+    "_comment": "Atmospheric (6.1.1). Its leaves, saplings, flowers, aloe, agave and yucca flowers are already found by class and tag. Passion vines climb walls like vanilla vines and hang from their top; currants and yucca branches hang under leaves; leaf piles lie on the ground and on walls and move as little as placed leaves (0.12.0).",
+    "loose_leaves": [
         "atmospheric:aspen_leaf_pile",
         "atmospheric:currant_leaf_pile",
         "atmospheric:dry_laurel_leaf_pile",

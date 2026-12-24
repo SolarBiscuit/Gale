@@ -1,0 +1,6 @@
+{
+    "_comment": "Biomes O' Plenty (0.12.0). Its bushes, flowers and leaves are found by class and tag. The huge clover is four flat petals round a corner: they bob very slightly, most at the outer corners, and stay joined.",
+    "petals": [
+        "biomesoplenty:huge_clover_petal"
+    ]
+}

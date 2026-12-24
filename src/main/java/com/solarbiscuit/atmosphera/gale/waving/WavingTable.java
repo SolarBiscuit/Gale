@@ -39,8 +39,20 @@ public final class WavingTable {
      */
     static final byte HEAVY_FLAG = 0x40;
     static final byte HEAVY_PLANTS = (byte) (PLANTS | HEAVY_FLAG);
+    /**
+     * 0.12.0: a flower petal that lies flat (Biomes O' Plenty's huge clover), from the {@code petals} JSON key, only
+     * together with LEAVES: it bobs a little, most at its outer corner.
+     */
+    static final byte PETAL_FLAG = 0x20;
+    static final byte PETAL_LEAVES = (byte) (LEAVES | PETAL_FLAG);
+    /**
+     * 0.12.0: a leaf block that is not part of a grown tree, only together with LEAVES: {@code persistent=true} (placed by
+     * a player or a structure) or the {@code loose_leaves} JSON key. It moves by the "Placed leaves" amount.
+     */
+    static final byte PLACED_FLAG = 0x10;
+    static final byte PLACED_LEAVES = (byte) (LEAVES | PLACED_FLAG);
     /** The class part of a stored entry. */
-    static final int KIND_MASK = 0x3F;
+    static final int KIND_MASK = 0x0F;
 
     /** Waving states found at the last classification (reload, tags or blacklist), with their classes and chain flags. */
     record Classification(BlockState[] states, byte[] kinds, int[] counts, int files) {
@@ -164,6 +176,16 @@ public final class WavingTable {
     /** 0.11.0: whether the state is a heavy plant (big dripleaf). */
     static boolean isHeavy(BlockState state) {
         return (entry(state) & HEAVY_FLAG) != 0;
+    }
+
+    /** 0.12.0: whether the state is a flat flower petal. */
+    static boolean isPetal(BlockState state) {
+        return (entry(state) & PETAL_FLAG) != 0;
+    }
+
+    /** 0.12.0: whether the state is a leaf block placed by a player or a structure, or a leaf pile. */
+    static boolean isPlaced(BlockState state) {
+        return (entry(state) & PLACED_FLAG) != 0;
     }
 
     /** The stored entry (class and flags) behind {@link #kind} and {@link #isChain}; same cost as before the flag. */

@@ -55,13 +55,16 @@ import java.util.Optional;
  *   "chains":  ["somemod:rope[up=true]"],   // hanging, and marked as a chain (chain_sway, no crack with lanterns)
  *   "aquatic": ["minecraft:kelp"],
  *   "heavy":   ["minecraft:big_dripleaf"],    // 0.11.0: plants that sway very little, and only 4 blocks tall or more
+ *   "loose_leaves": ["somemod:leaf_pile"],    // 0.12.0: leaves that move as little as placed ones ("Placed leaves")
+ *   "petals":  ["somemod:big_petal"],         // 0.12.0: a flat petal of a 2x2 flower, facing as BoP's huge clover
  *   "none":    ["minecraft:sea_pickle"],      // never waves
  *   "biome_openness": { "minecraft:plains": 1.3 } }   // wind factor per biome (1 = neutral)
  * }</pre>
  */
 public final class WavingLoader extends SimplePreparableReloadListener<WavingLoader.Result> {
-    /** The last two, {@code chains} and {@code heavy}, are a class plus a mark (see {@link #valueOf}). */
-    private static final String[] KEYS = {"none", "leaves", "plants", "hanging", "aquatic", "chains", "heavy"};
+    /** Those after {@code aquatic} are a class plus a mark (see {@link #valueOf}). */
+    private static final String[] KEYS = {"none", "leaves", "plants", "hanging", "aquatic", "chains", "heavy",
+            "loose_leaves", "petals"};
     private static final ResourceLocation BLACKLIST_SOURCE = new ResourceLocation(Gale.MOD_ID, "blacklist");
 
     /** A {@code #tag} entry, kept for {@link #classify}, because the tag's blocks are only known once tags are bound. */
@@ -85,11 +88,13 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
     /** The blacklist the current classification was built with. */
     private static volatile List<? extends String> appliedBlacklist = List.of();
 
-    /** The table value of a JSON key: its class, for {@code chains} and {@code heavy} with their mark. */
+    /** The table value of a JSON key: its class, with its mark for the keys that have one. */
     private static byte valueOf(int key) {
         return switch (KEYS[key]) {
             case "chains" -> WavingTable.CHAIN_HANGING;
             case "heavy" -> WavingTable.HEAVY_PLANTS;
+            case "loose_leaves" -> WavingTable.PLACED_LEAVES;
+            case "petals" -> WavingTable.PETAL_LEAVES;
             default -> (byte) key;
         };
     }
@@ -171,7 +176,7 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
         // does not depend on the order of the keys: leaves beat the other classes, "none" beats everything (stable
         // sort: file order is kept within each rank). Explicit block entries keep plain file order.
         tagRules.sort(Comparator.comparingInt(rule -> rule.value() == WavingTable.NONE ? 2
-                : rule.value() == WavingTable.LEAVES ? 1 : 0));
+                : (rule.value() & WavingTable.KIND_MASK) == WavingTable.LEAVES ? 1 : 0));
         Rules built = new Rules(states.toArray(new BlockState[0]), kinds.toByteArray(), overrides, List.copyOf(tagRules), files);
         List<? extends String> blacklist = readBlacklist();
         return new Result(built, classify(built, blacklist), blacklist, Map.copyOf(openness));
@@ -218,6 +223,9 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
         int[] counts = new int[WavingTable.AQUATIC + 1];
         for (Reference2ByteMap.Entry<BlockState> e : all.reference2ByteEntrySet()) {
             byte value = e.getByteValue();
+            if (value == WavingTable.LEAVES && placed(e.getKey())) {
+                value = WavingTable.PLACED_LEAVES;
+            }
             if (value != WavingTable.NONE) {
                 states.add(e.getKey());
                 kinds.add(value);
@@ -225,6 +233,14 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
             }
         }
         return new WavingTable.Classification(states.toArray(new BlockState[0]), kinds.toByteArray(), counts, r.files());
+    }
+
+    /**
+     * 0.12.0: leaves a player or a structure placed. Vanilla sets {@code persistent} for them, so they never decay; a
+     * grown tree's leaves do not have it.
+     */
+    private static boolean placed(BlockState state) {
+        return state.hasProperty(LeavesBlock.PERSISTENT) && state.getValue(LeavesBlock.PERSISTENT);
     }
 
     /**

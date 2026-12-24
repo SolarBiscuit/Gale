@@ -31,6 +31,8 @@ public final class GaleConfig {
     public static AtmosOption<Boolean> banners;
     public static AtmosOption<Boolean> connectibleChains;
     public static AtmosOption<Boolean> plantBend;
+    /** 0.12.0: how much of the sway a placed leaf block keeps. */
+    public static AtmosOption<Double> placedLeaves;
     public static AtmosOption<Boolean> explosionWave;
     public static AtmosOption<Boolean> gustPatches;
     public static AtmosOption<Boolean> windSheen;
@@ -76,11 +78,15 @@ public final class GaleConfig {
                 "Master switch for every waving class below.");
         leaves = config.toggle("leaves", true, ChangeTier.REMESH, "Waving leaves",
                 "Leaves sway gently as a whole.");
+        placedLeaves = config.percent("placed_leaves", 0.15, 0.0, 1.0, ChangeTier.LIVE, "Placed leaves",
+                "How much leaf blocks move that are not part of a grown tree: those placed by players or structures, and "
+                        + "leaf piles. 100% = like the leaves of a tree, 0% = still.");
         plants = config.toggle("plants", true, ChangeTier.REMESH, "Waving plants",
                 "Grass, flowers, crops and other ground plants bend from their base.");
         config.group("hanging", "Hanging blocks and chains");
         hanging = config.toggle("hanging", true, ChangeTier.REMESH, "Waving hanging blocks",
-                "Vines, weeping and cave vines, hanging roots and hanging lanterns swing from their top.");
+                "Vines, weeping and cave vines, hanging roots and hanging lanterns swing from their top, each strand in "
+                        + "its own time.");
         config.headerSwitch(hanging);
         config.group("waving", "Plants and leaves");
         aquatic = config.toggle("aquatic", true, ChangeTier.REMESH, "Waving water plants",
@@ -128,8 +134,8 @@ public final class GaleConfig {
                         + "everything hung on them. How far follows \"Chain sway\".");
         config.group("waving", "Plants and leaves");
         plantBend = config.toggle("plant_bend", true, ChangeTier.REMESH, "Tall plants bend from the root",
-                "Tall grass, sunflowers, sugar cane and kelp curve over their first two blocks like a stem, instead of "
-                        + "tilting stiffly at the top of the first block; bent stems get a little shorter.");
+                "Tall grass, sunflowers, tall crops and sugar cane curve like a stem over up to three blocks: the base "
+                        + "hardly moves and the top moves most, more the taller the plant. Kelp curves over its first two blocks.");
         explosionWave = config.toggle("explosion_wave", true, ChangeTier.LIVE, "Explosion shockwaves",
                 "Explosions send a short ring outward that flattens plants and shakes leaves (scaled by \"Bending amount\").");
         gustPatches = config.toggle("gust_patches", true, ChangeTier.LIVE, "Gust patches",
