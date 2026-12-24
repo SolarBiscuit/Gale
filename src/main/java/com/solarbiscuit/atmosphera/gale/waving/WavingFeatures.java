@@ -538,7 +538,7 @@ public final class WavingFeatures {
                 // 0.3.0: blocks of the chain above this one, at most LEVER_MAX (block-level here; per vertex below).
                 int depth = !continues ? 0 : WavingTable.kindAt(level, pos, 2) == kind ? 2 : 1;
                 bits = lever.set(bits, depth + 1);
-            } else if (!top && GaleConfig.plantBend.get()) {
+            } else if (!top && (GaleConfig.plantBend.get() || WavingTable.isStiff(state))) {
                 // 0.6.0 bend profile, block code (per vertex below); 0.12.0: over three blocks, see BendProfile.
                 int localY = pos.getY() & 15;
                 int below = continues ? run(level, pos, -1, BendProfile.reachDown(localY), kind) : 0;
@@ -557,9 +557,9 @@ public final class WavingFeatures {
         @Override
         public int lodMaterialBits(BlockState state) {
             // 0.11.0: LODs cannot count a stem, so heavy plants stay still there (their sway is 0.02 blocks).
-            // 0.12.0: nor petals, which would slide about whole.
-            return WavingTable.kind(state) == kind && !leafDetail && !WavingTable.isHeavy(state) && !WavingTable.isPetal(state)
-                    ? material : 0;
+            // 0.12.0: nor petals, which would slide about whole. 0.13.1: nor stiff stalks, which sway as little as heavy plants.
+            return WavingTable.kind(state) == kind && !leafDetail && !WavingTable.isHeavy(state) && !WavingTable.isStiff(state)
+                    && !WavingTable.isPetal(state) ? material : 0;
         }
 
         /** LOD 0 quads stay one voxel wide (per-vertex sway); plants pin the bottom of a column, hanging blocks the top. */
@@ -589,8 +589,8 @@ public final class WavingFeatures {
             }
             if (stored > 0 && !top) {
                 // The top edge of one block and the bottom edge of the block above give the same weight (BendProfile).
-                bits = lever.set(bits, BendProfile.store(growing(state) ? BendProfile.growingWeight(stored, y)
-                        : BendProfile.weight(stored, y)));
+                bits = lever.set(bits, BendProfile.store(WavingTable.isStiff(state) ? BendProfile.stiffWeight(stored, y)
+                        : growing(state) ? BendProfile.growingWeight(stored, y) : BendProfile.weight(stored, y)));
             } else if (stored > 0) {
                 // 0.3.0: lever = blocks above (0-2) + this vertex's drop below the block top, capped at 2 blocks, in
                 // thirds. The top edge of one block and the bottom edge of the block above give the same value.

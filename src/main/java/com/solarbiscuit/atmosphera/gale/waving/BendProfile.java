@@ -99,6 +99,25 @@ public final class BendProfile {
         };
     }
 
+    /** How far a stiff stalk moves for each block of height: one step of the stored weight, so its line stays straight. */
+    private static final float STIFF_PER_BLOCK = MAX_WEIGHT / (CODES - 1);
+
+    /**
+     * 0.13.1: {@link #weight} for a stiff stalk (sugar cane). It leans as one straight rod from the root, up to three
+     * blocks: 0.11, 0.21 and 0.32 at its joints, where a crop's top reaches 1.5.
+     */
+    public static float stiffWeight(int blockCode, float y) {
+        float in = Math.max(0f, Math.min(1f, y));
+        return STIFF_PER_BLOCK * switch (blockCode) {
+            case SINGLE, ROOT_OF_2, ROOT_OF_3 -> in;
+            case SECOND_TOP, SECOND_OF_3 -> 1f + in;
+            case THIRD_TOP, THIRD_MORE -> 2f + in;
+            case THIRD_BORDER -> 2f;
+            case HIGHER_BORDER -> 3f - in;
+            default -> 3f;
+        };
+    }
+
     /** Big dripleaf (0.11.0): over three blocks of stem, a top of 1. */
     public static float heavyWeight(float height) {
         return shape(Math.max(0f, Math.min(3f, height)), 3, 1f);

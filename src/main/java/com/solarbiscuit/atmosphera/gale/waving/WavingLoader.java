@@ -55,6 +55,7 @@ import java.util.Optional;
  *   "chains":  ["somemod:rope[up=true]"],   // hanging, and marked as a chain (chain_sway, no crack with lanterns)
  *   "aquatic": ["minecraft:kelp"],
  *   "heavy":   ["minecraft:big_dripleaf"],    // 0.11.0: plants that sway very little, and only 4 blocks tall or more
+ *   "stiff":   ["minecraft:sugar_cane"],      // 0.13.1: plants with a sturdy stalk: a small, straight lean, no bend
  *   "loose_leaves": ["somemod:leaf_pile"],    // 0.12.0: leaves that move as little as placed ones ("Placed leaves")
  *   "petals":  ["somemod:big_petal"],         // 0.12.0: a flat petal of a 2x2 flower, facing as BoP's huge clover
  *   "none":    ["minecraft:sea_pickle"],      // never waves
@@ -64,7 +65,7 @@ import java.util.Optional;
 public final class WavingLoader extends SimplePreparableReloadListener<WavingLoader.Result> {
     /** Those after {@code aquatic} are a class plus a mark (see {@link #valueOf}). */
     private static final String[] KEYS = {"none", "leaves", "plants", "hanging", "aquatic", "chains", "heavy",
-            "loose_leaves", "petals"};
+            "loose_leaves", "petals", "stiff"};
     private static final ResourceLocation BLACKLIST_SOURCE = new ResourceLocation(Gale.MOD_ID, "blacklist");
 
     /** A {@code #tag} entry, kept for {@link #classify}, because the tag's blocks are only known once tags are bound. */
@@ -95,6 +96,7 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
             case "heavy" -> WavingTable.HEAVY_PLANTS;
             case "loose_leaves" -> WavingTable.PLACED_LEAVES;
             case "petals" -> WavingTable.PETAL_LEAVES;
+            case "stiff" -> WavingTable.STIFF_PLANTS;
             default -> (byte) key;
         };
     }
@@ -325,7 +327,7 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
             return water ? WavingTable.AQUATIC : WavingTable.PLANTS;
         }
         if (block instanceof SugarCaneBlock) {
-            return WavingTable.PLANTS;
+            return WavingTable.STIFF_PLANTS; // 0.13.1; it bent like a crop before
         }
         if (block instanceof BushBlock) {
             if (block instanceof MushroomBlock || block instanceof FungusBlock || block instanceof SeaPickleBlock

@@ -79,7 +79,7 @@ Options are in Video Settings (a page per mod, and Atmosphera Home for all of th
 
 - Minecraft **1.20.1** with Forge **47.x**
 - Java **17** or newer
-- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.17.11** or newer (current builds: Gale 0.13.0, AtmospheraLib 0.19.3)
+- [AtmospheraLib](https://github.com/SolarBiscuit/AtmospheraLib) **0.17.11** or newer (current builds: Gale 0.13.1, AtmospheraLib 0.19.3)
 - An Embeddium-based terrain renderer (developed and tested with Xenon 0.3.31)
 
 ## Building

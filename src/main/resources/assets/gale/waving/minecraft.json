@@ -15,6 +15,9 @@
         "minecraft:hanging_roots",
         "minecraft:mangrove_propagule[hanging=true]"
     ],
+    "stiff": [
+        "minecraft:sugar_cane"
+    ],
     "heavy": [
         "minecraft:big_dripleaf",
         "minecraft:big_dripleaf_stem"

@@ -51,8 +51,14 @@ public final class WavingTable {
      */
     static final byte PLACED_FLAG = 0x10;
     static final byte PLACED_LEAVES = (byte) (LEAVES | PLACED_FLAG);
+    /**
+     * 0.13.1: a plant with a sturdy stalk (sugar cane), only together with PLANTS: from its class or the {@code stiff} JSON
+     * key. It leans a little as one straight rod ({@link BendProfile#stiffWeight}) where other tall plants curve.
+     */
+    static final byte STIFF_FLAG = 0x08;
+    static final byte STIFF_PLANTS = (byte) (PLANTS | STIFF_FLAG);
     /** The class part of a stored entry. */
-    static final int KIND_MASK = 0x0F;
+    static final int KIND_MASK = 0x07;
 
     /** Waving states found at the last classification (reload, tags or blacklist), with their classes and chain flags. */
     record Classification(BlockState[] states, byte[] kinds, int[] counts, int files) {
@@ -176,6 +182,11 @@ public final class WavingTable {
     /** 0.11.0: whether the state is a heavy plant (big dripleaf). */
     static boolean isHeavy(BlockState state) {
         return (entry(state) & HEAVY_FLAG) != 0;
+    }
+
+    /** 0.13.1: whether the state is a plant with a sturdy stalk (sugar cane). */
+    static boolean isStiff(BlockState state) {
+        return (entry(state) & STIFF_FLAG) != 0;
     }
 
     /** 0.12.0: whether the state is a flat flower petal. */
