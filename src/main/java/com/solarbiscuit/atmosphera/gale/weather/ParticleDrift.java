@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.solarbiscuit.atmosphera.gale.Gale;
 import com.solarbiscuit.atmosphera.gale.GaleConfig;
+import com.solarbiscuit.atmosphera.gale.indoor.IndoorAir;
 import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
 import com.solarbiscuit.atmosphera.lib.wind.Wind;
 import com.solarbiscuit.atmosphera.lib.wind.WindVector;
@@ -34,8 +35,8 @@ import java.util.Map;
  * up once, when the particle is made, so every other particle costs one field read per tick.
  * <p>
  * The drift is added to the particle's own step, not to its speed, so it never builds up, and vanilla's collision
- * still stops it. Under a roof (below the motion-blocking surface) there is none: a torch's smoke indoors rises as
- * always. Each particle reads the wind every fourth tick, and at most {@link #BUDGET} do in one tick; the others keep
+ * still stops it. Under a roof (below the motion-blocking surface) there is none, so a torch's smoke indoors rises as
+ * always; 0.13.0: unless the indoor air finds a draft there. Each particle reads the wind every fourth tick, and at most {@link #BUDGET} do in one tick; the others keep
  * their last value. Main thread; particles a mod ticks on its own threads do not drift.
  */
 public final class ParticleDrift extends SimplePreparableReloadListener<Reference2FloatOpenHashMap<ParticleType<?>>> {
@@ -44,6 +45,8 @@ public final class ParticleDrift extends SimplePreparableReloadListener<Referenc
     private static final double RANGE_SQ = 48.0 * 48.0;
     /** Blocks per tick at wind strength 1 (3.6 blocks a second), falling with the square: calm air hardly moves smoke. */
     private static final double SPEED = 0.18;
+    /** 0.13.0: indoor air at or below this share of the wind does not carry a particle (a cave has 35%). */
+    private static final float STILL = 0.36f;
     private static final WindVector WIND = new WindVector();
     private static volatile Reference2FloatOpenHashMap<ParticleType<?>> responses = new Reference2FloatOpenHashMap<>();
 
@@ -91,11 +94,30 @@ public final class ParticleDrift extends SimplePreparableReloadListener<Referenc
             return false;
         }
         int surface = GaleWind.surface(level, Mth.floor(x), Mth.floor(z));
-        if (surface == GaleWind.NO_SURFACE || y < surface - 0.5) {
+        if (surface == GaleWind.NO_SURFACE) {
             return true;
         }
+        float air = 1f;
+        boolean roof = y < surface - 0.5;
+        float dirX = 0f;
+        float dirZ = 0f;
+        if (roof) {
+            if (!IndoorAir.read(x, y, z) || IndoorAir.outFactor <= STILL) {
+                return true;
+            }
+            air = IndoorAir.outShare * (IndoorAir.outFactor - STILL) / (1f - STILL);
+            dirX = IndoorAir.outDirX;
+            dirZ = IndoorAir.outDirZ;
+        }
         Wind.sample(level, x, y, z, 1f, WIND);
-        double step = SPEED * strength * response * WIND.strength * WIND.strength;
+        if (roof && Wind.provider() == GaleWind.INSTANCE && GaleWind.deepSheltered(level, x, y, z)) {
+            WIND.strength /= 0.35f; // the air already counts the roof
+        }
+        if (dirX != 0f || dirZ != 0f) {
+            WIND.dirX = dirX;
+            WIND.dirZ = dirZ;
+        }
+        double step = SPEED * strength * response * WIND.strength * WIND.strength * air;
         if (Double.isFinite(step)) {
             outX = (float) (WIND.dirX * step);
             outZ = (float) (WIND.dirZ * step);

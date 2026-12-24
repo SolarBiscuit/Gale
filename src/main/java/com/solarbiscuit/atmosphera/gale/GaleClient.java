@@ -2,6 +2,8 @@ package com.solarbiscuit.atmosphera.gale;
 
 import com.solarbiscuit.atmosphera.gale.air.AirStreaks;
 import com.solarbiscuit.atmosphera.gale.flight.FlightClient;
+import com.solarbiscuit.atmosphera.gale.indoor.AirFaces;
+import com.solarbiscuit.atmosphera.gale.indoor.IndoorAir;
 import com.solarbiscuit.atmosphera.gale.waving.WavingFeatures;
 import com.solarbiscuit.atmosphera.gale.waving.WavingLoader;
 import com.solarbiscuit.atmosphera.gale.waving.WavingTable;
@@ -37,6 +39,7 @@ final class GaleClient {
         server.wrapPercent(GaleServerConfig.STRENGTH, 0.0, 2.0, "flight.strength", "Elytra wind strength (server)",
                 "How strongly the wind acts on gliders in this world; 100% is the designed amount.");
         WavingFeatures.register();
+        IndoorAir.register();
         AirStreaks.register();
         // The options only a client has; the server runs the wind with the defaults.
         GaleWind.INSTANCE.setTuning(new GaleWind.Tuning() {
@@ -57,6 +60,7 @@ final class GaleClient {
             com.solarbiscuit.atmosphera.gale.weather.RopeWind.forgetLevel();
             WavingFeatures.forgetLevel();
             ClientOpenness.clear();
+            IndoorAir.release();
         });
         modBus.addListener((RegisterClientReloadListenersEvent e) -> {
             e.registerReloadListener(new WavingLoader());
@@ -69,12 +73,16 @@ final class GaleClient {
             }
         });
         // Forge reassigns block-state ids from the registry snapshot when joining a world or server.
-        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> WavingTable.index("login"));
+        MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> {
+            WavingTable.index("login");
+            AirFaces.reset();
+        });
         // 0.7.3: tags are bound only when the server's tag packet arrives (never during the resource reload), so the
         // "#tag" entries of the waving files resolve here. The integrated server's own load is not the client's.
         MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> {
             if (e.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) {
                 WavingLoader.onTagsUpdated();
+                AirFaces.reset();
             }
         });
         // waving.blacklist is a list option the lib only remeshes for; this reclassifies first when it changed.

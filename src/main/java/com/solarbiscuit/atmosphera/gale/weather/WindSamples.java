@@ -1,8 +1,12 @@
 package com.solarbiscuit.atmosphera.gale.weather;
 
+import com.solarbiscuit.atmosphera.gale.GaleConfig;
+import com.solarbiscuit.atmosphera.gale.indoor.IndoorAir;
+import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
 import com.solarbiscuit.atmosphera.lib.wind.Wind;
 import com.solarbiscuit.atmosphera.lib.wind.WindVector;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
 /**
@@ -56,9 +60,28 @@ final class WindSamples {
             s.gust = WIND.gust;
             // 0.7.1: a roof or canopy just above shelters it (the sample only counts deep shelter).
             s.shelter = LocalShelter.factor(level, x, y, z);
+            indoors(s, level, x, y, z);
             s.at = now;
         }
         return s;
+    }
+
+    /** 0.13.0: inside the indoor air's window the room decides instead: how much wind gets in, and from where. */
+    private static void indoors(Sample s, Level level, double x, double y, double z) {
+        float amount = GaleConfig.shelter.get().floatValue();
+        if (!GaleConfig.shelterOn.get() || amount <= 0f || !IndoorAir.read(x, y, z)) {
+            return;
+        }
+        float share = IndoorAir.outShare;
+        if (Wind.provider() == GaleWind.INSTANCE && GaleWind.deepSheltered(level, x, y, z)) {
+            // Gale's own sample took 35% for being under the surface, which the air already counts.
+            s.strength /= 1f - 0.65f * share;
+        }
+        s.shelter = Mth.lerp(share, s.shelter, 1f - amount * (1f - IndoorAir.outFactor));
+        if (IndoorAir.outDirX != 0f || IndoorAir.outDirZ != 0f) {
+            s.dirX = Mth.lerp(share, s.dirX, IndoorAir.outDirX);
+            s.dirZ = Mth.lerp(share, s.dirZ, IndoorAir.outDirZ);
+        }
     }
 
     /** Once per frame: drops the samples not used for a second (checked once a second). */

@@ -6,6 +6,7 @@
   "air.spindrift": false,
   "air.spindrift_amount": 1.0,
   "air.particle_drift": false,
+  "waving.indoor_air": true,
   "waving.banners": false,
   "waving.connectible_chains": false,
   "lod.lod_sway_refresh": 15

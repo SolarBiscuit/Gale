@@ -8,6 +8,7 @@
   "client": [
     "BlockStateBaseMixin",
     "LevelRendererRainMixin",
+    "ClientLevelMixin",
     "ClientPacketListenerMixin",
     "LightTextureAccessor",
     "BannerRendererMixin",

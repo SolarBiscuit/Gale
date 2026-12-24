@@ -69,7 +69,8 @@ public final class WavingFeatures {
     private static BitField lever;
     /**
      * 0.12.0: which half of its block a hanging vertex is on (bit 0 for x, bit 1 for z). With its position that gives the
-     * block column it belongs to, also on the edge two columns share, so each strand can swing on its own.
+     * block column it belongs to, also on the edge two columns share, so each strand can swing on its own. 0.13.0: on plants
+     * and placed leaves too, which look up the air of their own block (a plant against a wall must not read the other side).
      */
     private static BitField side;
     private static final int LEVER_MAX = 2;
@@ -126,15 +127,18 @@ public final class WavingFeatures {
                 #endif
                         if (galeLeafQ >= 2u) {
                             // A flat petal: a slow bob along its along-wind sway, 0 at the flower's center, and a little drift.
-                            vec3 galePetal = gale_offsetS(atmos_worldPos(position), 60.0, 140.0, 0.10, 0.0, 1.0, gale_shelter(position))
+                            vec3 galePetal = gale_offsetS(atmos_worldPos(position), 60.0, 140.0, 0.10, 0.0, 1.0, gale_shelterAt(position, 4u, -0.01))
                                     * (float(galeLeafQ - 2u) * (1.0 / 13.0));
                             position += vec3(0.35 * galePetal.x, 0.9 * dot(galePetal.xz, atmos_Wind.xy) + galePetal.y, 0.35 * galePetal.z);
                             gale_SheenScale = 0.5;
                         } else {
                             // A placed leaf keeps the "Placed leaves" share of every motion, and of the sheen with it.
                             float galeKeep = galeLeafQ == 1u ? gale_Chain.y : 1.0;
-                            gale_SheenScale = galeKeep;
-                            vec3 galeLeaf = gale_offsetS(atmos_worldPos(position), 110.0, 250.0, 0.08, 0.0, 1.0, galeKeep * gale_shelter(position));
+                            // 0.13.0: the air of its own block; a leaf on its tree has no side bits (they are 0) and takes a
+                            // block by position alone, so leaves that share a vertex agree.
+                            float galeAir = gale_shelterAt(position, galeLeafQ == 1u ? %3$s(atmos_LightBits) : 4u, -0.01);
+                            gale_SheenScale = galeKeep * gale_SheenScale;
+                            vec3 galeLeaf = gale_turn(gale_offsetS(atmos_worldPos(position), 110.0, 250.0, 0.08, 0.0, 1.0, galeKeep * galeAir));
                             if (gale_Field.w > 0.5) {
                                 // 0.6.0: explosion shockwaves shake leaves too.
                                 galeLeaf = gale_cap(galeLeaf + gale_blast(position) * (gale_Field.z * galeKeep));
@@ -142,7 +146,7 @@ public final class WavingFeatures {
                             position += galeLeaf;
                         }
                     }
-                """.formatted(cls, lever.glslMacro()));
+                """.formatted(cls, lever.glslMacro(), side.glslMacro()));
         // Plants and hanging blocks share wave_class 2 (the anchor bit says which edge is pinned). Whichever of the
         // two features is active emits the code once.
         // 0.2.0: hanging blocks (light bit "hanging") swing as driven damped oscillators: per-term gain and lag
@@ -151,7 +155,8 @@ public final class WavingFeatures {
                 #ifndef GALE_FLEX
                 #define GALE_FLEX
                     if (%1$s(atmos_MaterialBits) == 2u && %2$s(atmos_LightBits) == 0u) {
-                        float galeShelter = gale_shelter(position);
+                        // 0.13.0: a hanging block finds its cell from the top edge up, a plant from the bottom edge down.
+                        float galeShelter = gale_shelterAt(position, %6$s(atmos_LightBits), %3$s(atmos_LightBits) != 0u ? 0.01 : -0.01);
                         if (%3$s(atmos_LightBits) != 0u) {
                             // 0.3.0: the lever arm below the chain's anchor (thirds of a block; 0 = unknown, 1 block).
                             float galeQ = float(%4$s(atmos_LightBits));
@@ -174,7 +179,7 @@ public final class WavingFeatures {
                             vec3 galeHangOff = gale_offsetRS(galeHangP, 82.0 + floor(galeOwn.z * 16.99), 190.0 + floor(galeOwn.w * 40.99),
                                     0.15, 0.45, 1.0, galeOwnR0, galeOwnR1, galeShelter * galeArm * galeChainScale);
                             // After the cap, so that strands at it in a storm do not move as one again.
-                            galeHangOff *= 0.75 + 0.25 * galeOwn.y;
+                            galeHangOff = gale_turn(galeHangOff) * (0.75 + 0.25 * galeOwn.y);
                             if (galeQ > 0.5) {
                                 // 0.6.0 arc: a swinging pendulum rises at the ends of its swing.
                                 galeHangOff = gale_arc(galeHangOff, 1.0 / max(galeLever, 0.3333));
@@ -182,10 +187,10 @@ public final class WavingFeatures {
                             position += galeHangOff;
                         } else if (%5$s(atmos_LightBits) != 0u) {
                             // 0.11.0: big dripleaf on a tall stem: 15%% of a plant's sway, slower, over 3 blocks of stem.
-                            position += gale_offsetS(atmos_worldPos(position), 60.0, 140.0, 0.02, 0.45, 1.0, galeShelter)
+                            position += gale_turn(gale_offsetS(atmos_worldPos(position), 60.0, 140.0, 0.02, 0.45, 1.0, galeShelter))
                                     * gale_bendWeight(%4$s(atmos_LightBits));
                         } else {
-                            vec3 galeOff = gale_offsetS(atmos_worldPos(position), 90.0, 210.0, 0.13, 0.45, 1.0, galeShelter);
+                            vec3 galeOff = gale_turn(gale_offsetS(atmos_worldPos(position), 90.0, 210.0, 0.13, 0.45, 1.0, galeShelter));
                             vec3 galeExtra = vec3(0.0);
                             if (gale_Contact.x > 0.0 && gale_Contact.w > 0.5) {
                                 galeExtra += gale_push(position) * gale_Contact.x;
@@ -473,6 +478,8 @@ public final class WavingFeatures {
         private final int hang;
         /** 0.12.0: the leaf codes and the petals, and nothing else ("waving_leaf_detail"). */
         private final boolean leafDetail;
+        /** 0.13.0: every vertex says which half of the block it is on. */
+        private final boolean sided;
 
         WaveHook(byte kind, int material, boolean anchored, boolean leafDetail) {
             this.kind = kind;
@@ -483,6 +490,7 @@ public final class WavingFeatures {
             this.top = kind == WavingTable.HANGING;
             this.towardsRoot = top ? 1 : -1;
             this.hang = top ? hangingBit.set(0, 1) : 0;
+            this.sided = top || kind == WavingTable.PLANTS;
         }
 
         @Override
@@ -542,7 +550,8 @@ public final class WavingFeatures {
 
         @Override
         public boolean perVertex(BlockState state) {
-            return anchored ? WavingTable.kind(state) == kind : leafDetail && WavingTable.isPetal(state);
+            return anchored ? WavingTable.kind(state) == kind
+                    : leafDetail && (WavingTable.isPetal(state) || WavingTable.isPlaced(state));
         }
 
         @Override
@@ -566,7 +575,11 @@ public final class WavingFeatures {
         @Override
         public int vertexLightBits(BlockState state, int bits, float x, float y, float z) {
             if (!anchored) {
-                return lever.set(bits, petalCode(state, x, y, z));
+                return WavingTable.isPetal(state) ? lever.set(bits, petalCode(state, x, y, z))
+                        : side.set(bits, (x >= 0.5f ? 1 : 0) | (z >= 0.5f ? 2 : 0));
+            }
+            if (sided) {
+                bits = side.set(bits, (x >= 0.5f ? 1 : 0) | (z >= 0.5f ? 2 : 0));
             }
             int stored = lever.get(bits);
             if (!top && chainMark.get(bits) != 0) {
@@ -591,7 +604,6 @@ public final class WavingFeatures {
                 int near = chainMark.get(bits);
                 boolean mark = isChain(state) || (y > 0.9f && (near & 1) != 0) || (y < 0.1f && (near & 2) != 0);
                 bits = chainMark.set(bits, mark ? 1 : 0);
-                bits = side.set(bits, (x >= 0.5f ? 1 : 0) | (z >= 0.5f ? 2 : 0));
             }
             if (anchor.get(bits) == 0) {
                 return bits;
@@ -884,6 +896,7 @@ public final class WavingFeatures {
         ClientLevel level = mc.level;
         if (level == null) {
             EntityPush.clear();
+            com.solarbiscuit.atmosphera.gale.indoor.IndoorAir.update(mc, false);
             return;
         }
         boolean plants = features[1] != null && features[1].isActive();
@@ -900,6 +913,7 @@ public final class WavingFeatures {
         if (anyActive && GaleConfig.shelterOn.get() && GaleConfig.shelter.get() > 0.0) {
             com.solarbiscuit.atmosphera.lib.world.ColumnField.use(COLUMN_OWNER, level, 256);
         }
+        com.solarbiscuit.atmosphera.gale.indoor.IndoorAir.update(mc, anyActive);
     }
 
     private static void writeContact(float[] out) {
@@ -1175,6 +1189,33 @@ public final class WavingFeatures {
                 }
             #endif
                 return 1.0;
+            }
+            """ + com.solarbiscuit.atmosphera.gale.indoor.IndoorAir.GLSL_READ + """
+            // The sway left at a vertex: by the air of its room (0.13.0, near the camera), else by the roof over it.
+            // galeSide as in gale_strand, 4 for a vertex that belongs to no block in particular; galeUp: which block a vertex
+            // on a horizontal edge belongs to (-0.01 the lower, 0.01 the upper).
+            float gale_shelterAt(vec3 galeRel, uint galeSide, float galeUp) {
+            #ifdef GALE_AIR
+                if (gale_Contact.y > 0.0) {
+                    vec3 galeP = atmos_worldPos(galeRel);
+                    vec2 galeHalf = vec2(float(galeSide & 1u), float((galeSide >> 1u) & 1u));
+                    vec2 galeXZ = galeP.xz + (galeSide == 4u ? vec2(0.01) : 0.4 - 0.8 * galeHalf);
+                    float galeAir = gale_air(galeRel, floor(vec3(galeXZ.x, galeP.y + galeUp, galeXZ.y)));
+                    // Indoors the light of passing gusts fades with the sway.
+                    gale_SheenScale = galeAir;
+                    return galeAir;
+                }
+            #endif
+                return gale_shelter(galeRel);
+            }
+            // 0.13.0: an offset turned from the wind's direction to that of the draft, after gale_shelterAt.
+            vec3 gale_turn(vec3 galeOff) {
+            #ifdef GALE_AIR
+                return vec3(gale_AirTurn.x * galeOff.x - gale_AirTurn.y * galeOff.z, galeOff.y,
+                        gale_AirTurn.y * galeOff.x + gale_AirTurn.x * galeOff.z);
+            #else
+                return galeOff;
+            #endif
             }
             // Entity bending (0.3.0): pushed away from the entity's axis and a little down, with a smooth radial
             // falloff from 40% of its radius to radius + 0.5 blocks. Safe at zero distance (no direction there).

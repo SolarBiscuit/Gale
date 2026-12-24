@@ -26,6 +26,9 @@ public final class GaleConfig {
     public static AtmosOption<Double> entityBending;
     public static AtmosOption<Boolean> shelterOn;
     public static AtmosOption<Double> shelter;
+    /** 0.13.0: rooms, doors and drafts ({@code indoor.IndoorAir}), and what is left of the sway where no air gets in. */
+    public static AtmosOption<Boolean> indoorAir;
+    public static AtmosOption<Double> indoorSway;
     public static AtmosOption<Boolean> chainSwing;
     public static AtmosOption<Double> chainSway;
     public static AtmosOption<Boolean> banners;
@@ -115,7 +118,14 @@ public final class GaleConfig {
                 "Plants, leaves, hanging blocks, banners and strung chains under a roof, a canopy or an overhang sway "
                         + "less.");
         shelter = config.percent("shelter", 1.0, 0.0, 1.0, ChangeTier.LIVE, "Shelter amount",
-                "How much calmer sheltered blocks are (100%: down to 35% of the sway)."); 
+                "How much calmer sheltered blocks are (100%: down to 35% of the sway under a roof, and to \"Sway in closed "
+                        + "rooms\" inside a building).");
+        indoorAir = config.toggle("indoor_air", true, ChangeTier.RECOMPILE, "Rooms keep the wind out",
+                "The wind blows into a building only through open doors, windows and gaps, further on the side it comes from. "
+                        + "Behind closed doors plants, vines, banners and smoke hardly move. Within 64 blocks. Off: a roof "
+                        + "alone decides, as before.");
+        indoorSway = config.percent("indoor_sway", 0.08, 0.0, 0.35, ChangeTier.LIVE, "Sway in closed rooms",
+                "How much is left of the sway where no wind gets in.");
         config.group("hanging", "Hanging blocks and chains");
         chainSwing = config.toggle("chain_swing", true, ChangeTier.REMESH, "Longer chains swing further",
                 "Chains, vines and lanterns hanging under other hanging blocks swing further the longer the chain "
