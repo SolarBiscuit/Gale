@@ -87,6 +87,7 @@ public final class GaleConfig {
     static void register() {
         AtmosConfig config = AtmosConfig.create(Gale.MOD_ID, "Gale");
         config.section("waving", "Plants and leaves", "Waving foliage: blocks sway in the shared Atmosphera wind.");
+        config.cost("no difference measured in the terrain pass; rooms add 4 MB of video memory and about 10 MB of memory.");
         waving = config.featureSwitch("enabled", true, "Waving foliage",
                 "Master switch for every waving class below.");
         leaves = config.toggle("leaves", true, ChangeTier.REMESH, "Waving leaves",
@@ -97,6 +98,7 @@ public final class GaleConfig {
         plants = config.toggle("plants", true, ChangeTier.REMESH, "Waving plants",
                 "Grass, flowers, crops and other ground plants bend from their base.");
         config.group("hanging", "Hanging blocks and chains");
+        config.cost("part of the waving foliage, no difference measured.");
         hanging = config.toggle("hanging", true, ChangeTier.REMESH, "Waving hanging blocks",
                 "Vines, weeping and cave vines, hanging roots and hanging lanterns swing from their top, each strand in "
                         + "its own time.");
@@ -132,8 +134,8 @@ public final class GaleConfig {
                         + "rooms\" inside a building).");
         indoorAir = config.toggle("indoor_air", true, ChangeTier.RECOMPILE, "Rooms keep the wind out",
                 "The wind blows into a building only through open doors, windows and gaps, further on the side it comes from. "
-                        + "Behind closed doors plants, vines, banners and smoke hardly move. Within 64 blocks. Off: a roof "
-                        + "alone decides, as before.");
+                        + "Behind closed doors plants, vines, banners and smoke hardly move. Within 64 blocks. Off: only a "
+                        + "roof calms them.");
         indoorSway = config.percent("indoor_sway", 0.08, 0.0, 0.35, ChangeTier.LIVE, "Sway in closed rooms",
                 "How much is left of the sway where no wind gets in.");
         config.group("hanging", "Hanging blocks and chains");
@@ -200,6 +202,7 @@ public final class GaleConfig {
 
         // 0.14.0 "Leaf fall".
         config.section("falling_leaves", "Falling leaves", "Leaves fall from the trees around you and drift on the wind.");
+        config.cost("not measured by itself; it grows with the number of leaves (\"Most leaves at once\").");
         leafFall = config.toggle("enabled", true, ChangeTier.LIVE, "Falling leaves",
                 "Leaves flutter, tumble and spiral down from trees, carried by the wind; storms tear more of them off. They come to "
                         + "rest on the ground and on water. Off while another mod for falling leaves is installed.");
@@ -218,6 +221,7 @@ public final class GaleConfig {
                 "Let these leaves fall even while another mod for falling leaves is installed.");
 
         config.section("weather", "Rain tilt","Weather: rain and snow follow the wind (works with shader packs too).");
+        config.cost("none worth naming.");
         rainTiltOn = config.toggle("rain_tilt_enabled", true, ChangeTier.LIVE, "Rain follows the wind",
                 "Rain and snow streaks lean with the wind: more in storms and gusts and in open land, less in "
                         + "forests and caves. Snow drifts twice as far as rain.");
@@ -232,8 +236,7 @@ public final class GaleConfig {
                 "The wind speeds up through narrow passes between hills and over crests and ridges, and eases in "
                         + "valleys and in the lee of slopes (up to 1.8 times and down to 0.6 times).");
         stormStrength = config.percent("storm_strength", 1.0, 0.5, 2.0, ChangeTier.LIVE, "Storm strength",
-                "Multiplies what rain and thunder add to the wind's strength and to how often it gusts. 100% is the "
-                        + "default; more makes wilder storms.");
+                "Multiplies what rain and thunder add to the wind's strength and to how often it gusts: more makes wilder storms.");
         elytra = config.toggle("elytra", true, ChangeTier.LIVE, "Wind on the elytra",
                 "While gliding, the wind pushes you (headwind slows, tailwind speeds you up, crosswind drifts you), "
                         + "when the server runs it (always in singleplayer). Off: you decline it on this client.");

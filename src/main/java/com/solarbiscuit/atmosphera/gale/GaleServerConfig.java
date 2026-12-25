@@ -1,6 +1,7 @@
 package com.solarbiscuit.atmosphera.gale;
 
 import com.solarbiscuit.atmosphera.lib.options.AtmosPaths;
+import com.solarbiscuit.atmosphera.lib.options.TomlComments;
 import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.ModLoadingContext;
@@ -29,10 +30,17 @@ public final class GaleServerConfig {
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
-        builder.comment("Flight: the wind pushes a gliding player (elytra and other fall-flying gear).").push("flight");
-        MODE = builder.comment("AUTO: on in singleplayer and LAN, off on a dedicated server. ON / OFF: always.")
+        String place = "Gale > World (server)";
+        String applies = "Applies when the world or the server starts, or when the game notices the saved file.";
+        builder.comment(TomlComments.section("Flight: the wind pushes a gliding player (elytra and other fall-flying gear).")).push("flight");
+        MODE = builder.comment(TomlComments.of("Elytra wind (server)").inGame(place)
+                        .about("Whether the wind pushes gliding players in this world. Each player can still decline it with \"Wind on the elytra\".")
+                        .values(FlightMode.values(), "on in singleplayer and LAN worlds, off on a dedicated server.", "always on.", "always off.")
+                        .plain(FlightMode.AUTO).applies(applies).lines())
                 .defineEnum("mode", FlightMode.AUTO);
-        STRENGTH = builder.comment("How strongly the wind acts on a glider; 1.0 is the designed amount, 0 is none.")
+        STRENGTH = builder.comment(TomlComments.of("Elytra wind strength (server)").inGame(place)
+                        .about("How strongly the wind acts on gliders in this world; 0 is none.")
+                        .percent(1.0).applies(applies).lines())
                 .defineInRange("strength", 1.0, 0.0, 2.0);
         builder.pop();
         SPEC = builder.build();
