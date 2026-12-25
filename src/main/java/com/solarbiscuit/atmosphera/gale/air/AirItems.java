@@ -58,7 +58,10 @@ final class AirItems {
     /** Adds one, centred on (x, y, z); dropped when the pool is full. The axis is the direction times the length. */
     static void add(int kind, double x, double y, double z, double vx, double vy, double vz, double ax, double ay, double az,
                     double life, double strength) {
-        if (live >= MAX || strength <= 0.0) {
+        // 0.14.4 (GALE-010): written so that a NaN or an infinity (a broken wind) adds nothing. A NaN life never ended and
+        // kept its slot, and a NaN strength reached the shader as the kind, which picks the color.
+        if (live >= MAX || !(strength > 0.0) || !(life > 0.0)
+                || !Double.isFinite(x + y + z + vx + vy + vz + ax + ay + az + life + strength)) {
             return;
         }
         int i = live++;

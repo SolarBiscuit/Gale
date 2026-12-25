@@ -49,6 +49,10 @@ public final class RainTilt {
         double amount = GaleConfig.rainTiltOn.get() && GaleConfig.moduleOn() ? GaleConfig.rainTilt.get() : 0.0;
         double drive = Math.max(0.0, lean) + GUST_SHARE * Math.max(0.0, gust);
         double slope = amount * SLOPE_PER_WIND * drive * Math.max(0.0, openness);
+        if (!Double.isFinite(slope) || !Float.isFinite(dirX) || !Float.isFinite(dirZ)) {
+            rainX = rainZ = snowX = snowZ = 0.0; // 0.14.4 (GALE-006): upright; a NaN here made rain and snow vanish
+            return;
+        }
         double rain = Math.min(RAIN_SHARE * slope, MAX_RAIN_SLOPE);
         double snow = Math.min(2.0 * slope, MAX_SNOW_SLOPE * Math.max(1.0, amount));
         // Upwind: the streak's top is where the drop came from.

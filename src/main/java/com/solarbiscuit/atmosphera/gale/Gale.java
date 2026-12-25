@@ -3,16 +3,13 @@ package com.solarbiscuit.atmosphera.gale;
 import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
 import com.solarbiscuit.atmosphera.lib.net.ServerSettings;
 import com.solarbiscuit.atmosphera.lib.wind.Wind;
-import net.minecraft.server.MinecraftServer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.server.ServerLifecycleHooks;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

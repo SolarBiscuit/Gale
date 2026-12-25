@@ -247,7 +247,7 @@ public final class GaleConfig {
                 "How far LOD foliage keeps moving, as a share of the vanilla render distance (250% = 2.5 times as far).");
         lodShimmer = config.percent("lod_canopy_shimmer", 0.05, 0.0, 0.15, ChangeTier.LIVE, "Wind sheen",
                 "Strength of the waves of light that gusts send over foliage: on distant LOD canopies and fields, and "
-                        + "up close while waving.wind_sheen is on in the file (0% = no shading change).");
+                        + "up close while \"Wind sheen up close\" is on (0% = no shading change).");
         lodSwayRefresh = config.slider("lod_sway_refresh", 30, 0, 60, 5, ChangeTier.LIVE, "LOD sway refresh",
                 "NeoVoxy only: how many times a second it redraws swaying LODs while the camera stands still (0 = every "
                         + "frame). Lower saves GPU time; the far sway is slow, so 30 looks the same. Distant Horizons draws every frame.");

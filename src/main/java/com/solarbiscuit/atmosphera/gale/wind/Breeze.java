@@ -32,6 +32,9 @@ public final class Breeze {
         double windy = 0.25 * Math.max(-0.5, Math.min(1.0, WEATHER.windFactor - 1.0));
         double target = world.dimensionType().hasSkyLight() && !world.dimensionType().hasCeiling()
                 ? Math.max(0.0, (Math.max(0.0, lean) + windy) * openness) : 0.0;
+        if (!Double.isFinite(target)) {
+            target = 0.0; // 0.14.4 (GALE-020): a weather mod's wind factor; the eased value would never recover
+        }
         double dt = AtmosClock.deltaSeconds();
         if (dt > 0.0) {
             drive = AtmosMath.approach(drive, (float) target, (float) Math.min(dt, 0.25), EASE);

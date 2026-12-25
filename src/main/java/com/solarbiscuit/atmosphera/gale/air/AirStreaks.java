@@ -9,6 +9,7 @@ import com.solarbiscuit.atmosphera.gale.waving.Puffs;
 import com.solarbiscuit.atmosphera.gale.wind.Breeze;
 import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
 import com.solarbiscuit.atmosphera.lib.client.AtmosClient;
+import com.solarbiscuit.atmosphera.lib.client.CameraFluid;
 import com.solarbiscuit.atmosphera.lib.feature.AtmosFeature;
 import com.solarbiscuit.atmosphera.lib.feature.Capability;
 import com.solarbiscuit.atmosphera.lib.feature.ModuleToggled;
@@ -79,6 +80,8 @@ public final class AirStreaks {
             "u_ViewProj", "u_Items", "u_View", "u_Depth", "u_Color");
     private static AtmosFeature feature;
     private static int vao;
+    /** {@code System.nanoTime()} of the last frame that moved the items. */
+    private static long movedAt;
     private static double streaksDue;
     private static double speedDue;
     /** The player's velocity in blocks a second, eased over a few ticks. */
@@ -128,6 +131,11 @@ public final class AirStreaks {
         if (level == null || PROGRAM.failed() || Minecraft.useShaderTransparency()) {
             return;
         }
+        long now = System.nanoTime();
+        if (now - movedAt > 1_000_000_000L) {
+            clear(); // 0.14.4 (GALE-011): after Fabulous graphics or all options off, the old items hung where they had stopped
+        }
+        movedAt = now;
         Vec3 camera = ctx.camera();
         double dt = Math.min(0.1, Math.max(0.0, AtmosClock.deltaSeconds()));
         if (dt > 0.0) {
@@ -137,7 +145,7 @@ public final class AirStreaks {
             Spindrift.step(level, camera, dt, WIND);
             speedStreaks(mc, camera, dt, ctx.partialTick());
         }
-        if (AirItems.count() == 0 || mc.gameRenderer.getMainCamera().getFluidInCamera() != FogType.NONE) {
+        if (AirItems.count() == 0 || CameraFluid.get() != FogType.NONE) {
             return;
         }
         draw(ctx, camera);
@@ -289,7 +297,7 @@ public final class AirStreaks {
             // Blocks per pixel one block away, the aspect ratio, and this pass's own depth terms: atmos_Proj comes from the
             // terrain renderer's hook and is 0 where that has not run. 0.11.3: the untilted terms, so a hit's camera tilt
             // does not throw the soft edge off.
-            GL20C.glUniform4f(PROGRAM.u(2), 2f / (Math.abs(ctx.projection().m11()) * scene.height()),
+            GL20C.glUniform4f(PROGRAM.u(2), 2f / (Math.max(Math.abs(ctx.projection().m11()), 1e-3f) * scene.height()),
                     (float) scene.width() / scene.height(), FrameUniforms.depthM22(ctx.projection()),
                     FrameUniforms.depthM32(ctx.projection()));
             GL20C.glUniform1i(PROGRAM.u(3), 12);

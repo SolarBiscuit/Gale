@@ -98,13 +98,18 @@ public final class WavingTable {
      * once if a level is loaded and the table changed. Returns false while the ids are not assigned.
      */
     public static boolean index(String when) {
+        return index(when, false);
+    }
+
+    /** {@link #index(String)}; with {@code chunksFollow} the caller's own rebuild of all chunks comes next (0.14.4). */
+    static boolean index(String when, boolean chunksFollow) {
         Classification c = classification;
         int size = Block.BLOCK_STATE_REGISTRY.size();
         if (c == null || size == 0) {
             if (c != null && "login".equals(when)) {
                 Gale.LOGGER.warn("Block-state ids are still unassigned at login; nothing will wave.");
             }
-            publish(EMPTY, when);
+            publish(EMPTY, when, chunksFollow);
             return false;
         }
         byte[] kinds = new byte[size];
@@ -126,7 +131,7 @@ public final class WavingTable {
             Gale.LOGGER.warn("Waving table ({}): {} of {} states had no usable block-state id, {} id clashes.", when,
                     missing, c.states().length, clashes);
         }
-        publish(new WavingTable(kinds, occluding, nextTableVersion()), when);
+        publish(new WavingTable(kinds, occluding, nextTableVersion()), when, chunksFollow);
         return true;
     }
 
@@ -139,7 +144,7 @@ public final class WavingTable {
         return v != 0 ? v : nextVersion++ & 0xFFFFFF;
     }
 
-    private static void publish(WavingTable next, String when) {
+    private static void publish(WavingTable next, String when, boolean chunksFollow) {
         WavingTable previous = current;
         current = next;
         if (Arrays.equals(previous.kinds, next.kinds)) {
@@ -150,6 +155,9 @@ public final class WavingTable {
             Gale.LOGGER.info("Waving table built ({}): {} leaves, {} plants, {} hanging, {} aquatic block states "
                             + "from {} file(s); {} ids.", when, c.counts()[LEAVES], c.counts()[PLANTS],
                     c.counts()[HANGING], c.counts()[AQUATIC], c.files(), next.kinds.length);
+        }
+        if (chunksFollow) {
+            return;
         }
         // Chunks meshed with the old table keep its bits until rebuilt.
         Minecraft mc = Minecraft.getInstance();

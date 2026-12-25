@@ -1,6 +1,5 @@
 package com.solarbiscuit.atmosphera.gale.waving;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -250,29 +249,31 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
      * Classifies again and rebuilds the table, which remeshes once if anything changed.
      */
     public static void onTagsUpdated() {
-        reclassify("tags", readBlacklist());
+        reclassify("tags", readBlacklist(), false);
     }
 
     /**
      * Render thread, after each Atmosphera settings refresh: when {@code waving.blacklist} differs from the list the
      * classification was built with, classifies again. Nothing is allocated while the list is unchanged (Forge hands
      * out the same cached list until the file is reloaded).
+     *
+     * @param chunksFollow whether the refresh rebuilds every chunk itself once its listeners are done
      */
-    public static void onSettingsRefresh() {
+    public static void onSettingsRefresh(boolean chunksFollow) {
         List<? extends String> now = readBlacklist();
         if (!now.equals(appliedBlacklist)) {
-            reclassify("blacklist", now);
+            reclassify("blacklist", now, chunksFollow);
         }
     }
 
-    private static void reclassify(String when, List<? extends String> blacklist) {
+    private static void reclassify(String when, List<? extends String> blacklist, boolean chunksFollow) {
         Rules r = rules;
         if (r == null) {
             return;
         }
         appliedBlacklist = blacklist;
         WavingTable.setClassification(classify(r, blacklist));
-        WavingTable.index(when);
+        WavingTable.index(when, chunksFollow);
     }
 
     @Override

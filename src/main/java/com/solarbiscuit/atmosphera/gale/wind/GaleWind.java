@@ -130,8 +130,9 @@ public final class GaleWind implements WindProvider {
         if (weather.modelled) {
             rainScale *= Mth.clamp(weather.intensity / ORDINARY_RAIN, 0.4f, 1.6f);
         }
-        float rain = level.getRainLevel(partialTick) * rainScale;
-        float thunder = level.getThunderLevel(partialTick) * stormScale;
+        // 0.14.4 (GALE-020): vanilla's clamp lets a NaN rain level from a server through, and so does Mth.clamp below.
+        float rain = finite(level.getRainLevel(partialTick) * rainScale);
+        float thunder = finite(level.getThunderLevel(partialTick) * stormScale);
 
         double g = 0.5 * Math.sin(t * 0.29) + 0.3 * Math.sin(t * 0.113 + 1.1) + 0.2 * Math.sin(t * 0.71 + 2.3);
         double threshold = Math.max(0.35 - 0.25 * rain - 0.15 * thunder, -0.6);
@@ -170,6 +171,20 @@ public final class GaleWind implements WindProvider {
                 ? Terrain.factor(level, bx, bz, out.dirX, out.dirZ) : 1.0;
         out.strength = Mth.clamp((float) (out.strength * open * (1.0 + altitude) * shelter * ripple * terrain), 0f,
                 1f);
+    }
+
+    private static float finite(float value) {
+        return Float.isFinite(value) ? value : 0f;
+    }
+
+    /**
+     * 0.14.4 (GALE-020): turns a reading with a NaN or an infinity in it into calm air. For the wind of other providers,
+     * before it enters anything that keeps its value from frame to frame: there one NaN stayed until the game was restarted.
+     */
+    public static void calmIfBroken(WindVector wind) {
+        if (!Float.isFinite(wind.dirX + wind.dirZ + wind.strength + wind.gust)) {
+            wind.set(1f, 0f, 0f, 0f);
+        }
     }
 
     /**

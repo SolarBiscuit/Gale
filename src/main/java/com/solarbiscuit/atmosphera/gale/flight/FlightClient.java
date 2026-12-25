@@ -1,12 +1,12 @@
 package com.solarbiscuit.atmosphera.gale.flight;
 
 import com.solarbiscuit.atmosphera.gale.GaleConfig;
+import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
 import com.solarbiscuit.atmosphera.lib.net.ServerSettings;
 import com.solarbiscuit.atmosphera.lib.wind.Wind;
 import com.solarbiscuit.atmosphera.lib.wind.WindVector;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -21,6 +21,8 @@ import net.minecraftforge.event.TickEvent;
 public final class FlightClient {
     private static final WindVector WIND = new WindVector();
     private static final double[] DV = new double[2];
+    /** The ground under this glide, or NaN before any is known. */
+    private static double ground = Double.NaN;
 
     private FlightClient() {
     }
@@ -43,6 +45,7 @@ public final class FlightClient {
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || mc.isPaused() || !player.isFallFlying() || player.isPassenger()
                 || player.isInWater() || player.isInLava()) {
+            ground = Double.NaN;
             return;
         }
         // Fairness: only when the server announced it (singleplayer's own server does, with mode AUTO), and when
@@ -60,7 +63,13 @@ public final class FlightClient {
         double y = player.getY();
         double z = player.getZ();
         Wind.sample(mc.level, x, y, z, 0f, WIND);
-        double ground = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, player.getBlockX(), player.getBlockZ());
+        // 0.14.4 (GALE-019): a fast glide outruns the chunks, and the height of a missing one is the world's bottom, which
+        // gave a low glider the full wind of high up. The last known ground counts instead; without one there is no push
+        // (the NaN goes through to the check below).
+        int surface = GaleWind.surface(mc.level, player.getBlockX(), player.getBlockZ());
+        if (surface != GaleWind.NO_SURFACE) {
+            ground = surface;
+        }
         double speed = FlightWind.windSpeed(WIND.strength, y - ground);
         Vec3 v = player.getDeltaMovement();
         FlightWind.nudge(v.x, v.z, WIND.dirX * speed, WIND.dirZ * speed, strength, DV);

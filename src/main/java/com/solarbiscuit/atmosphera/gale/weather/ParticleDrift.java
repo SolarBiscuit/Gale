@@ -74,6 +74,11 @@ public final class ParticleDrift extends SimplePreparableReloadListener<Referenc
      * @return false to keep the particle's last value (this tick's readings are used up)
      */
     public static boolean read(ClientLevel level, double x, double y, double z, float response) {
+        if (level == null) { // 0.14.4 (GALE-014): a particle a mod made outside a world
+            outX = 0f;
+            outZ = 0f;
+            return true;
+        }
         long tick = level.getGameTime();
         if (tick != budgetTick) {
             budgetTick = tick;

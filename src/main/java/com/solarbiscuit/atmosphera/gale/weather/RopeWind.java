@@ -71,6 +71,8 @@ public final class RopeWind {
             }
             start = (Vec3) startPos.invokeExact(data);
             end = (Vec3) endPos.invokeExact(data);
+        } catch (VirtualMachineError e) {
+            throw e; // 0.14.4 (GALE-013): out of memory says nothing about the chain data
         } catch (Throwable t) {
             broken = true;
             Gale.LOGGER.warn("Connectible Chains swing off: its chain data changed ({})", t.toString());

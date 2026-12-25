@@ -653,6 +653,7 @@ public final class WavingFeatures {
                     leanX, DRIVE_WIND.dirX, DRIVE_WIND.dirZ);
         } else {
             driveStarted = false;
+            tempo = 1.0; // 0.14.4 (GALE-021): the next world does not start at the last one's storm tempo
             cameraOpenness = 1f;
             Breeze.clear();
             Puffs.clear();
@@ -811,6 +812,7 @@ public final class WavingFeatures {
     /** Per frame: integrates the lean (wind strength) and gust oscillators over this frame's world-clock step. */
     private static void stepDrive(ClientLevel level) {
         com.solarbiscuit.atmosphera.lib.wind.Wind.global(level, Minecraft.getInstance().getFrameTime(), DRIVE_WIND);
+        com.solarbiscuit.atmosphera.gale.wind.GaleWind.calmIfBroken(DRIVE_WIND);
         double u = DRIVE_WIND.strength;
         double ug = DRIVE_WIND.gust;
         if (!driveStarted) {

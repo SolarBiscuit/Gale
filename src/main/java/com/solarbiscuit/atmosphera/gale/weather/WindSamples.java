@@ -54,6 +54,7 @@ final class WindSamples {
                 samples.put(key, s);
             }
             Wind.sample(level, x, y, z, partialTick, WIND);
+            GaleWind.calmIfBroken(WIND);
             s.dirX = WIND.dirX;
             s.dirZ = WIND.dirZ;
             s.strength = WIND.strength;

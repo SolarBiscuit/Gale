@@ -33,7 +33,8 @@ public final class Shockwaves {
     /** An explosion at (x, y, z) with this power (client thread, from the explosion packet). */
     public static void add(double x, double y, double z, float power) {
         double radius = Math.min(MAX_RADIUS, 2.5 * Math.max(0.0, power));
-        if (radius < 1.0) {
+        // 0.14.4 (GALE-004): written so that a NaN power or place from a mod's explosion packet makes no wave.
+        if (!(radius >= 1.0) || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
             return;
         }
         int i = next;

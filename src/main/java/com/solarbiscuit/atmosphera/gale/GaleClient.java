@@ -95,6 +95,8 @@ final class GaleClient {
             }
         });
         // waving.blacklist is a list option the lib only remeshes for; this reclassifies first when it changed.
-        AtmosState.addListener((state, tier) -> WavingLoader.onSettingsRefresh());
+        // 0.14.4 (GALE-007): the lib rebuilds the chunks itself right after its listeners, so Gale does not do it as well.
+        AtmosState.addListener((state, tier) ->
+                WavingLoader.onSettingsRefresh(tier == com.solarbiscuit.atmosphera.lib.options.ChangeTier.REMESH));
     }
 }
