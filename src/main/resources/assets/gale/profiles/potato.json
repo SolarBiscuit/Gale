@@ -1,0 +1,16 @@
+{
+  "air.streaks": false,
+  "air.streak_amount": 1.0,
+  "air.speed_streaks": false,
+  "air.local_gusts": false,
+  "air.spindrift": false,
+  "air.spindrift_amount": 1.0,
+  "air.particle_drift": false,
+  "waving.indoor_air": true,
+  "waving.banners": false,
+  "waving.connectible_chains": false,
+  "lod.lod_sway_refresh": 15,
+  "falling_leaves.enabled": false,
+  "falling_leaves.max": 150,
+  "falling_leaves.distance": 24
+}

@@ -9,5 +9,8 @@
   "waving.indoor_air": true,
   "waving.banners": false,
   "waving.connectible_chains": false,
-  "lod.lod_sway_refresh": 15
+  "lod.lod_sway_refresh": 15,
+  "falling_leaves.enabled": true,
+  "falling_leaves.max": 150,
+  "falling_leaves.distance": 24
 }

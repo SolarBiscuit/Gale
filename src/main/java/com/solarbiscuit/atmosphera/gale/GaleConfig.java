@@ -62,6 +62,16 @@ public final class GaleConfig {
     public static AtmosOption<Boolean> particleDrift;
     public static AtmosOption<Double> particleDriftStrength;
 
+    /** 0.14.0 "Leaf fall", the {@code [falling_leaves]} section ({@code leaves.LeafFall}). */
+    public static AtmosOption<Boolean> leafFall;
+    public static AtmosOption<Double> leafFallAmount;
+    public static AtmosOption<Integer> leafFallMax;
+    public static AtmosOption<Integer> leafFallDistance;
+    public static AtmosOption<Double> leafFallSize;
+    /** TOML only. */
+    public static AtmosOption<List<? extends String>> leafFallExcluded;
+    public static AtmosOption<Boolean> leafFallAnyway;
+
     private GaleConfig() {
     }
 
@@ -187,6 +197,25 @@ public final class GaleConfig {
                 "Smoke, petals and other light particles drift on the wind under open sky. Smoke indoors stays put.");
         particleDriftStrength = config.percent("particle_drift_strength", 1.0, 0.0, 2.0, ChangeTier.LIVE,
                 "Particle drift strength", "How fast the wind carries particles.");
+
+        // 0.14.0 "Leaf fall".
+        config.section("falling_leaves", "Falling leaves", "Leaves fall from the trees around you and drift on the wind.");
+        leafFall = config.toggle("enabled", true, ChangeTier.LIVE, "Falling leaves",
+                "Leaves flutter, tumble and spiral down from trees, carried by the wind; storms tear more of them off. They come to "
+                        + "rest on the ground and on water. Off while another mod for falling leaves is installed.");
+        config.headerSwitch(leafFall);
+        leafFallAmount = config.percent("amount", 1.0, 0.1, 3.0, ChangeTier.LIVE, "Falling leaf amount",
+                "How many leaves fall. The vanilla \"Particles\" setting lowers it too.");
+        leafFallMax = config.slider("max", 400, 0, 1500, 50, ChangeTier.LIVE, "Most leaves at once",
+                "The most leaves in the air and on the ground together.");
+        leafFallDistance = config.slider("distance", 32, 16, 64, 8, ChangeTier.LIVE, "Falling leaf distance",
+                "Leaves fall within this many blocks of you.");
+        leafFallSize = config.percent("size", 1.0, 0.5, 2.0, ChangeTier.LIVE, "Falling leaf size",
+                "How large the leaves are.");
+        leafFallExcluded = config.stringList("excluded", List.of(), ChangeTier.LIVE, "Trees without falling leaves",
+                "Leaf blocks that drop nothing: block ids, or namespace:* for a whole mod. Example: [\"minecraft:mangrove_leaves\"].");
+        leafFallAnyway = config.toggle("with_other_mods", false, ChangeTier.LIVE, "Beside other falling leaves",
+                "Let these leaves fall even while another mod for falling leaves is installed.");
 
         config.section("weather", "Rain tilt","Weather: rain and snow follow the wind (works with shader packs too).");
         rainTiltOn = config.toggle("rain_tilt_enabled", true, ChangeTier.LIVE, "Rain follows the wind",

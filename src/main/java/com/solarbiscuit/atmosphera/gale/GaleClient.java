@@ -41,6 +41,7 @@ final class GaleClient {
         WavingFeatures.register();
         IndoorAir.register();
         AirStreaks.register();
+        com.solarbiscuit.atmosphera.gale.leaves.LeafFall.register();
         // The options only a client has; the server runs the wind with the defaults.
         GaleWind.INSTANCE.setTuning(new GaleWind.Tuning() {
             @Override
@@ -62,9 +63,17 @@ final class GaleClient {
             ClientOpenness.clear();
             IndoorAir.release();
         });
+        // For RatTest Driver, as the lib's own ops: how many leaves there are.
+        modBus.addListener((net.minecraftforge.fml.event.lifecycle.InterModEnqueueEvent e) -> net.minecraftforge.fml.InterModComms.sendTo(
+                "rattest", "register_op", () -> java.util.Map.of("name", "leaves", "timeout_ms", 10_000, "help",
+                        "leaves in the air and on the ground, and whether they may fall",
+                        "handler", (java.util.function.Function<com.google.gson.JsonObject, com.google.gson.JsonObject>)
+                                args -> com.solarbiscuit.atmosphera.gale.leaves.LeafFall.report())));
         modBus.addListener((RegisterClientReloadListenersEvent e) -> {
             e.registerReloadListener(new WavingLoader());
             e.registerReloadListener(new ParticleDrift());
+            e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                    manager -> com.solarbiscuit.atmosphera.gale.leaves.LeafFall.forget());
         });
         // LOW: after AtmospheraLib has stepped its world clock for this frame (it listens at NORMAL).
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, false, TickEvent.RenderTickEvent.class, e -> {

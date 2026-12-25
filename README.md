@@ -23,6 +23,7 @@ Gale is the wind mod of the [Atmosphera](https://github.com/SolarBiscuit/Atmosph
 
 ### Foliage and plants
 
+- **Falling leaves.** Leaves flutter, tumble and spiral down from the trees around you, ride the wind and settle on the ground and on water. Storms tear more of them off.
 - **Leaves, plants and water plants** each get their own sway class, anchored at the base so a block never leaves its root.
 - **Leaf flutter.** Leaves near the camera flicker slightly in the light, as if turning in the wind, kept below 10 Hz so it never reads as flicker.
 - **Distant foliage.** LODs get the same offset in the transition band, a fade by pixel footprint, and a canopy shimmer beyond it.
