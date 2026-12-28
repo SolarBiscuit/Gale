@@ -6,7 +6,6 @@ import com.solarbiscuit.atmosphera.gale.indoor.AirFaces;
 import com.solarbiscuit.atmosphera.gale.indoor.IndoorAir;
 import com.solarbiscuit.atmosphera.gale.waving.WavingFeatures;
 import com.solarbiscuit.atmosphera.gale.waving.WavingLoader;
-import com.solarbiscuit.atmosphera.gale.waving.WavingTable;
 import com.solarbiscuit.atmosphera.gale.weather.ParticleDrift;
 import com.solarbiscuit.atmosphera.gale.wind.ClientOpenness;
 import com.solarbiscuit.atmosphera.gale.wind.GaleWind;
@@ -83,11 +82,11 @@ final class GaleClient {
         });
         // Forge reassigns block-state ids from the registry snapshot when joining a world or server.
         MinecraftForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingIn e) -> {
-            WavingTable.index("login");
+            WavingLoader.onLogin(net.minecraft.client.Minecraft.getInstance().hasSingleplayerServer());
             AirFaces.reset();
         });
-        // 0.7.3: tags are bound only when the server's tag packet arrives (never during the resource reload), so the
-        // "#tag" entries of the waving files resolve here. The integrated server's own load is not the client's.
+        // 0.7.3: on a server, tags are bound only when its tag packet arrives (never during the resource reload), so the
+        // "#tag" entries of the waving files resolve here. Also after /reload.
         MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent e) -> {
             if (e.getUpdateCause() == TagsUpdatedEvent.UpdateCause.CLIENT_PACKET_RECEIVED) {
                 WavingLoader.onTagsUpdated();
@@ -95,8 +94,7 @@ final class GaleClient {
             }
         });
         // waving.blacklist is a list option the lib only remeshes for; this reclassifies first when it changed.
-        // 0.14.4 (GALE-007): the lib rebuilds the chunks itself right after its listeners, so Gale does not do it as well.
-        AtmosState.addListener((state, tier) ->
-                WavingLoader.onSettingsRefresh(tier == com.solarbiscuit.atmosphera.lib.options.ChangeTier.REMESH));
+        // The lib rebuilds the chunks right after its listeners, which answers Gale's request too (GALE-007, 0.14.6).
+        AtmosState.addListener((state, tier) -> WavingLoader.onSettingsRefresh());
     }
 }

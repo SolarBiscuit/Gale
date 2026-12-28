@@ -249,31 +249,43 @@ public final class WavingLoader extends SimplePreparableReloadListener<WavingLoa
      * Classifies again and rebuilds the table, which remeshes once if anything changed.
      */
     public static void onTagsUpdated() {
-        reclassify("tags", readBlacklist(), false);
+        reclassify("tags", readBlacklist());
+    }
+
+    /**
+     * Render thread, at login: Forge may have assigned the block-state ids anew.
+     *
+     * @param tagsBound whether the client shares the server's tags (0.14.6: in singleplayer it does). The tag entries then
+     *                  resolve now, before the first chunk, and the tag packet changes nothing any more
+     */
+    public static void onLogin(boolean tagsBound) {
+        if (tagsBound) {
+            reclassify("login", readBlacklist());
+        } else {
+            WavingTable.index("login");
+        }
     }
 
     /**
      * Render thread, after each Atmosphera settings refresh: when {@code waving.blacklist} differs from the list the
      * classification was built with, classifies again. Nothing is allocated while the list is unchanged (Forge hands
      * out the same cached list until the file is reloaded).
-     *
-     * @param chunksFollow whether the refresh rebuilds every chunk itself once its listeners are done
      */
-    public static void onSettingsRefresh(boolean chunksFollow) {
+    public static void onSettingsRefresh() {
         List<? extends String> now = readBlacklist();
         if (!now.equals(appliedBlacklist)) {
-            reclassify("blacklist", now, chunksFollow);
+            reclassify("blacklist", now);
         }
     }
 
-    private static void reclassify(String when, List<? extends String> blacklist, boolean chunksFollow) {
+    private static void reclassify(String when, List<? extends String> blacklist) {
         Rules r = rules;
         if (r == null) {
             return;
         }
         appliedBlacklist = blacklist;
         WavingTable.setClassification(classify(r, blacklist));
-        WavingTable.index(when, chunksFollow);
+        WavingTable.index(when);
     }
 
     @Override

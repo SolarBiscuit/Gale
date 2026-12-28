@@ -1,10 +1,10 @@
 package com.solarbiscuit.atmosphera.gale.waving;
 
 import com.solarbiscuit.atmosphera.gale.Gale;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import com.solarbiscuit.atmosphera.lib.mesh.MeshHooks;
+import com.solarbiscuit.atmosphera.lib.state.ChunkRebuilds;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -94,22 +94,17 @@ public final class WavingTable {
     }
 
     /**
-     * Rebuilds the id table from the last classification and the current ids. Render thread. Rebuilds the chunks
-     * once if a level is loaded and the table changed. Returns false while the ids are not assigned.
+     * Rebuilds the id table from the last classification and the current ids. Render thread. Asks for a rebuild of the
+     * chunks if the table changed. Returns false while the ids are not assigned.
      */
     public static boolean index(String when) {
-        return index(when, false);
-    }
-
-    /** {@link #index(String)}; with {@code chunksFollow} the caller's own rebuild of all chunks comes next (0.14.4). */
-    static boolean index(String when, boolean chunksFollow) {
         Classification c = classification;
         int size = Block.BLOCK_STATE_REGISTRY.size();
         if (c == null || size == 0) {
             if (c != null && "login".equals(when)) {
                 Gale.LOGGER.warn("Block-state ids are still unassigned at login; nothing will wave.");
             }
-            publish(EMPTY, when, chunksFollow);
+            publish(EMPTY, when);
             return false;
         }
         byte[] kinds = new byte[size];
@@ -131,7 +126,7 @@ public final class WavingTable {
             Gale.LOGGER.warn("Waving table ({}): {} of {} states had no usable block-state id, {} id clashes.", when,
                     missing, c.states().length, clashes);
         }
-        publish(new WavingTable(kinds, occluding, nextTableVersion()), when, chunksFollow);
+        publish(new WavingTable(kinds, occluding, nextTableVersion()), when);
         return true;
     }
 
@@ -144,7 +139,7 @@ public final class WavingTable {
         return v != 0 ? v : nextVersion++ & 0xFFFFFF;
     }
 
-    private static void publish(WavingTable next, String when, boolean chunksFollow) {
+    private static void publish(WavingTable next, String when) {
         WavingTable previous = current;
         current = next;
         if (Arrays.equals(previous.kinds, next.kinds)) {
@@ -156,14 +151,8 @@ public final class WavingTable {
                             + "from {} file(s); {} ids.", when, c.counts()[LEAVES], c.counts()[PLANTS],
                     c.counts()[HANGING], c.counts()[AQUATIC], c.files(), next.kinds.length);
         }
-        if (chunksFollow) {
-            return;
-        }
-        // Chunks meshed with the old table keep its bits until rebuilt.
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && mc.levelRenderer != null) {
-            mc.levelRenderer.allChanged();
-        }
+        // Chunks meshed with the old table keep its bits until rebuilt. 0.14.6: the lib makes one rebuild of all requests.
+        ChunkRebuilds.request("waving blocks (" + when + ")");
     }
 
     private int lookup(BlockState state) {

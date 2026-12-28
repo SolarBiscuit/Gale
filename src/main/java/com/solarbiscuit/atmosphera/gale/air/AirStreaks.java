@@ -22,6 +22,7 @@ import com.solarbiscuit.atmosphera.lib.gpu.GpuResources;
 import com.solarbiscuit.atmosphera.lib.gpu.PostPasses;
 import com.solarbiscuit.atmosphera.lib.gpu.PostProgram;
 import com.solarbiscuit.atmosphera.lib.gpu.RenderTargets;
+import com.solarbiscuit.atmosphera.lib.gpu.SceneTextures;
 import com.solarbiscuit.atmosphera.lib.gpu.NativeMemory;
 import com.solarbiscuit.atmosphera.lib.options.AtmosReload;
 import com.solarbiscuit.atmosphera.lib.util.AtmosMath;
@@ -312,6 +313,7 @@ public final class AirStreaks {
             GL13C.glActiveTexture(GL13C.GL_TEXTURE12);
             GlCalls.bindTexture(GL11C.GL_TEXTURE_2D, 0);
             saved.restore();
+            SceneTextures.bind(); // 0.14.6: unit 12 holds the lib's copy of the scene depth for the terrain programs: put it back
         }
     }
 
