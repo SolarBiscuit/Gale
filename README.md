@@ -2,6 +2,19 @@
   <img src="docs/img/showcase/banner.png" alt="Gale: wind and waving foliage for Minecraft Forge 1.20.1" width="100%">
 </p>
 
+<p align="center">
+  <a href="https://github.com/SolarBiscuit/AtmospheraLib"><img src="docs/img/family/requires-atmospheralib.png" width="220" alt="Requires AtmospheraLib"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/SolarBiscuit/Atmosphera"><img src="docs/img/family/atmosphera.png" width="108" alt="Atmosphera: sky"></a>
+  <a href="https://github.com/SolarBiscuit/Lumis"><img src="docs/img/family/lumis.png" width="108" alt="Lumis: light"></a>
+  <a href="https://github.com/SolarBiscuit/Torrente"><img src="docs/img/family/torrente.png" width="108" alt="Torrente: water"></a>
+  <a href="https://github.com/SolarBiscuit/Gale"><img src="docs/img/family/gale.png" width="108" alt="Gale: wind"></a>
+  <a href="https://github.com/SolarBiscuit/Stratos"><img src="docs/img/family/stratos.png" width="108" alt="Stratos: weather"></a>
+  <a href="https://github.com/SolarBiscuit/AtmospheraLib"><img src="docs/img/family/atmospheralib.png" width="108" alt="AtmospheraLib: the shared library"></a>
+</p>
+
 # Gale
 
 Gale is the wind mod of the [Atmosphera](https://github.com/SolarBiscuit/Atmosphera) suite for Minecraft 1.20.1 on Forge. Leaves, plants, hanging blocks and water plants sway with one shared, weather-driven wind, **without a shaderpack**: the motion is computed in the terrain shaders the game already runs, with nothing added to the frame's geometry.
