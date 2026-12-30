@@ -115,8 +115,8 @@ public final class ParticleDrift extends SimplePreparableReloadListener<Referenc
             dirZ = IndoorAir.outDirZ;
         }
         Wind.sample(level, x, y, z, 1f, WIND);
-        if (roof && Wind.provider() == GaleWind.INSTANCE && GaleWind.deepSheltered(level, x, y, z)) {
-            WIND.strength /= 0.35f; // the air already counts the roof
+        if (roof && Wind.provider() == GaleWind.INSTANCE && GaleWind.deepSheltered(surface, y)) {
+            WIND.strength = GaleWind.withoutDeepShelter(WIND.strength, 1f); // the air already counts the roof
         }
         if (dirX != 0f || dirZ != 0f) {
             WIND.dirX = dirX;

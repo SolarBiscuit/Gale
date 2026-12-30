@@ -130,7 +130,7 @@ public final class WavingFeatures {
                             vec3 galePetal = gale_offsetS(atmos_worldPos(position), 60.0, 140.0, 0.10, 0.0, 1.0, gale_shelterAt(position, 4u, -0.01))
                                     * (float(galeLeafQ - 2u) * (1.0 / 13.0));
                             position += vec3(0.35 * galePetal.x, 0.9 * dot(galePetal.xz, atmos_Wind.xy) + galePetal.y, 0.35 * galePetal.z);
-                            gale_SheenScale = 0.5;
+                            gale_SheenScale *= 0.5; // 0.14.7: on top of the shelter's share
                         } else {
                             // A placed leaf keeps the "Placed leaves" share of every motion, and of the sheen with it.
                             float galeKeep = galeLeafQ == 1u ? gale_Chain.y : 1.0;
@@ -812,7 +812,6 @@ public final class WavingFeatures {
     /** Per frame: integrates the lean (wind strength) and gust oscillators over this frame's world-clock step. */
     private static void stepDrive(ClientLevel level) {
         com.solarbiscuit.atmosphera.lib.wind.Wind.global(level, Minecraft.getInstance().getFrameTime(), DRIVE_WIND);
-        com.solarbiscuit.atmosphera.gale.wind.GaleWind.calmIfBroken(DRIVE_WIND);
         double u = DRIVE_WIND.strength;
         double ug = DRIVE_WIND.gust;
         if (!driveStarted) {

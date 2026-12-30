@@ -124,11 +124,9 @@ final class Leaf extends TextureSheetParticle {
         WindVector w = WIND.get();
         Wind.sample(this.level, this.x, this.y, this.z, 1f, w);
         float v = speed(w.strength);
-        if (Float.isFinite(v)) {
-            this.windX += (w.dirX * v - this.windX) * share;
-            this.windZ += (w.dirZ * v - this.windZ) * share;
-            this.windStrength = w.strength;
-        }
+        this.windX += (w.dirX * v - this.windX) * share;
+        this.windZ += (w.dirZ * v - this.windZ) * share;
+        this.windStrength = w.strength;
     }
 
     @Override

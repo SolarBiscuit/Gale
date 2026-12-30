@@ -164,7 +164,7 @@ public final class GaleWind implements WindProvider {
         int bz = Mth.floor(z);
         float open = openness(level, bx, Mth.floor(y), bz);
         double altitude = Mth.clamp((y - level.getSeaLevel()) / 96.0, 0.0, 0.6);
-        double shelter = deepSheltered(level, x, y, z) ? 0.35 : 1.0;
+        double shelter = deepSheltered(level, x, y, z) ? DEEP : 1.0;
         double ripple = 1.0 + 0.15 * Math.sin(x * 0.031 + t * 0.5) * Math.cos(z * 0.027 - t * 0.4);
         // 0.11.0: under a ceiling (the Nether) the heightmap is the flat roof, where the factor is always 1.
         double terrain = tuningFor(level).terrain() && !level.dimensionType().hasCeiling()
@@ -177,14 +177,22 @@ public final class GaleWind implements WindProvider {
         return Float.isFinite(value) ? value : 0f;
     }
 
+    /** What {@link #sample} leaves of the wind where it is {@linkplain #deepSheltered deep sheltered}. */
+    private static final float DEEP = 0.35f;
+    private static final int DEEP_BLOCKS = 3;
+
     /**
-     * 0.14.4 (GALE-020): turns a reading with a NaN or an infinity in it into calm air. For the wind of other providers,
-     * before it enters anything that keeps its value from frame to frame: there one NaN stayed until the game was restarted.
+     * 0.14.7 (GR-5): a strength from {@link #sample} at a deep sheltered place without that shelter, for users that know
+     * better how much wind a room lets in. {@code share}: how much of the shelter to take out, 0 to 1. At most 1: the sample
+     * is cut off there after its shelter, so on windy high ground the plain division gave up to 2.86 times full wind.
      */
-    public static void calmIfBroken(WindVector wind) {
-        if (!Float.isFinite(wind.dirX + wind.dirZ + wind.strength + wind.gust)) {
-            wind.set(1f, 0f, 0f, 0f);
-        }
+    public static float withoutDeepShelter(float strength, float share) {
+        return Math.min(1f, strength / (1f - (1f - DEEP) * share));
+    }
+
+    /** {@link #deepSheltered} for a caller that has the {@link #surface} already. */
+    public static boolean deepSheltered(int surface, double y) {
+        return surface != NO_SURFACE && y < surface - DEEP_BLOCKS;
     }
 
     /**
@@ -198,8 +206,7 @@ public final class GaleWind implements WindProvider {
         // 0.10.5: an unloaded column counts as open. On a server, getHeight there loads (or generates) the chunk on
         // the calling thread; the wind is public API (Wind.sample), so any caller could ask about such a position.
         // 0.11.0: one chunk lookup instead of two.
-        int surface = Terrain.height(level, bx, bz);
-        return surface != Terrain.UNLOADED && y < surface - 3;
+        return deepSheltered(Terrain.height(level, bx, bz), y);
     }
 
     /** {@link #surface} where the chunk is not loaded (0.11.0). */

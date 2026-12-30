@@ -54,7 +54,6 @@ final class WindSamples {
                 samples.put(key, s);
             }
             Wind.sample(level, x, y, z, partialTick, WIND);
-            GaleWind.calmIfBroken(WIND);
             s.dirX = WIND.dirX;
             s.dirZ = WIND.dirZ;
             s.strength = WIND.strength;
@@ -75,8 +74,8 @@ final class WindSamples {
         }
         float share = IndoorAir.outShare;
         if (Wind.provider() == GaleWind.INSTANCE && GaleWind.deepSheltered(level, x, y, z)) {
-            // Gale's own sample took 35% for being under the surface, which the air already counts.
-            s.strength /= 1f - 0.65f * share;
+            // Gale's own sample left 35% for being under the surface, which the air already counts.
+            s.strength = GaleWind.withoutDeepShelter(s.strength, share);
         }
         s.shelter = Mth.lerp(share, s.shelter, 1f - amount * (1f - IndoorAir.outFactor));
         if (IndoorAir.outDirX != 0f || IndoorAir.outDirZ != 0f) {
