@@ -75,7 +75,7 @@ Gale adds almost nothing to a frame. Its budgets are the suite's: **0.6 ms of GP
   <img src="docs/img/gale-cost.png" alt="Measured cost of Gale against the suite budgets" width="90%">
 </p>
 
-The figures below are the project's own measurements, taken with the in-repo scenes and tools on the RatPack 2.9 test client, an RX 7900 XTX, at 2560x1440 uncapped, with a 64 x 64 field of grass, vines and two-layer oak canopy. **They are AMD figures;** Gale has also been run on an NVIDIA RTX 2080 Ti (Linux), and Intel is untested.
+The figures below are the project's own measurements, taken with the in-repo scenes and tools on the RatPack 2.9 test client, an RX 7900 XTX, at 2560x1440 uncapped, with a 64 x 64 field of grass, vines and two-layer oak canopy. **They are AMD figures;** Gale has also been run on Linux, on an RX 7900 XTX with Mesa and on an NVIDIA RTX 2080 Ti, and Intel is untested.
 
 | Metric | Result |
 |---|---|
