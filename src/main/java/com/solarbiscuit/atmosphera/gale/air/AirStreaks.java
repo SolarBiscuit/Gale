@@ -78,7 +78,8 @@ public final class AirStreaks {
     private static final float[] COLORS = new float[AirItems.KINDS * 4];
     private static final PostProgram PROGRAM = new PostProgram(Gale.LOGGER, "Gale wind streaks", "Gale visible wind",
             () -> AirStreaks.VERTEX, () -> GlslPrograms.header() + AirStreaks.FRAGMENT,
-            "u_ViewProj", "u_Items", "u_View", "u_Depth", "u_Color");
+            "u_ViewProj", "u_Items", "u_View", "u_Depth", "u_Color")
+            .early(() -> AirStreaks.feature != null && AirStreaks.feature.isActive()); // 0.14.8: on the title screen, not at the first gust
     private static AtmosFeature feature;
     private static int vao;
     /** {@code System.nanoTime()} of the last frame that moved the items. */

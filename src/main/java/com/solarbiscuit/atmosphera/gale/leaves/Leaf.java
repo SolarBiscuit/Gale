@@ -40,6 +40,8 @@ final class Leaf extends TextureSheetParticle {
     enum Way { FLUTTER, TUMBLE, SPIRAL }
 
     private static final float FADE_TICKS = 20f;
+    /** Within this many blocks of the eye, the plane of a leaf gets both its sides: view bobbing moves the real eye up to 0.1 from the camera. */
+    private static final float BOTH_SIDES = 0.25f;
     private static final ThreadLocal<WindVector> WIND = ThreadLocal.withInitial(WindVector::new);
 
     private final Way way;
@@ -317,22 +319,36 @@ final class Leaf extends TextureSheetParticle {
         float bx = -sy * cr - cy * st * sr;
         float by = ct * sr;
         float bz = cy * cr - sy * st * sr;
+        float area = this.quadSize * this.quadSize;
         // Flat to the sky it is brightest, on edge a little darker, so it glints as it turns.
-        float shade = 0.8f + 0.2f * Math.abs(az * bx - ax * bz) / (this.quadSize * this.quadSize);
+        float shade = 0.8f + 0.2f * Math.abs(az * bx - ax * bz) / area;
         float a = Mth.clamp((this.lifetime - this.age - partial) / FADE_TICKS, 0f, 1f);
         float u0 = getU0();
         float u1 = getU1();
         float v0 = getV0();
         float v1 = getV1();
-        // Both sides: the particle pass draws only the front of a quad.
-        vertex(buffer, px - ax - bx, py - ay - by, pz - az - bz, u1, v1, shade, a);
-        vertex(buffer, px - ax + bx, py - ay + by, pz - az + bz, u1, v0, shade, a);
-        vertex(buffer, px + ax + bx, py + ay + by, pz + az + bz, u0, v0, shade, a);
-        vertex(buffer, px + ax - bx, py + ay - by, pz + az - bz, u0, v1, shade, a);
-        vertex(buffer, px + ax - bx, py + ay - by, pz + az - bz, u0, v1, shade, a);
-        vertex(buffer, px + ax + bx, py + ay + by, pz + az + bz, u0, v0, shade, a);
-        vertex(buffer, px - ax + bx, py - ay + by, pz - az + bz, u1, v0, shade, a);
-        vertex(buffer, px - ax - bx, py - ay - by, pz - az - bz, u1, v1, shade, a);
+        // The particle pass draws only the front of a quad. 0.14.8: so only the side turned to the eye is sent, which halves the vertices.
+        float away = facing(ax, ay, az, bx, by, bz, px, py, pz) / area;
+        if (away < BOTH_SIDES) {
+            vertex(buffer, px - ax - bx, py - ay - by, pz - az - bz, u1, v1, shade, a);
+            vertex(buffer, px - ax + bx, py - ay + by, pz - az + bz, u1, v0, shade, a);
+            vertex(buffer, px + ax + bx, py + ay + by, pz + az + bz, u0, v0, shade, a);
+            vertex(buffer, px + ax - bx, py + ay - by, pz + az - bz, u0, v1, shade, a);
+        }
+        if (away > -BOTH_SIDES) {
+            vertex(buffer, px + ax - bx, py + ay - by, pz + az - bz, u0, v1, shade, a);
+            vertex(buffer, px + ax + bx, py + ay + by, pz + az + bz, u0, v0, shade, a);
+            vertex(buffer, px - ax + bx, py - ay + by, pz - az + bz, u1, v0, shade, a);
+            vertex(buffer, px - ax - bx, py - ay - by, pz - az - bz, u1, v1, shade, a);
+        }
+    }
+
+    /**
+     * Which side of a leaf with the half axes a and b, at p from the eye, the eye sees: below 0 the first quad of {@link #render}, above 0 the second.
+     * The value is the distance from the eye to the leaf's plane, times the length of a and of b.
+     */
+    static float facing(float ax, float ay, float az, float bx, float by, float bz, float px, float py, float pz) {
+        return (by * az - bz * ay) * px + (bz * ax - bx * az) * py + (bx * ay - by * ax) * pz;
     }
 
     private void vertex(VertexConsumer out, float x, float y, float z, float u, float v, float shade, float a) {
